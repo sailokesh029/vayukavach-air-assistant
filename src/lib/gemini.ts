@@ -11,8 +11,12 @@ import {
 import type { CityTelemetry } from "./telemetry";
 import type { ImpactSummary } from "./impactModel";
 
-const GEMINI_MODEL = "gemini-2.5-flash";
-const GEMINI_TIMEOUT_MS = 8000;
+const GEMINI_MODEL_CANDIDATES = [
+  "gemini-3.5-flash-lite",
+  "gemini-3.8-flash",
+] as const;
+const GEMINI_MODEL = GEMINI_MODEL_CANDIDATES[0];
+const GEMINI_ATTEMPT_TIMEOUT_MS = 4500;
 
 export interface GeminiAuditMetadata {
   model: string;
@@ -450,6 +454,53 @@ async function runWithTimeout<T>(
   }
 }
 
+async function generateStructuredJsonWithFallback<T>(
+  ai: GoogleGenAI,
+  params: {
+    contents: string;
+    systemInstruction: string;
+    responseSchema: Schema;
+    temperature: number;
+  },
+  validate: (raw: unknown) => T
+): Promise<{ data: T; model: string }> {
+  let lastError: unknown;
+
+  for (const model of GEMINI_MODEL_CANDIDATES) {
+    try {
+      const response = await runWithTimeout(
+        ai.models.generateContent({
+          model,
+          contents: params.contents,
+          config: {
+            systemInstruction: params.systemInstruction,
+            responseMimeType: "application/json",
+            responseSchema: params.responseSchema,
+            temperature: params.temperature,
+            abortSignal: AbortSignal.timeout(GEMINI_ATTEMPT_TIMEOUT_MS),
+          },
+        }),
+        GEMINI_ATTEMPT_TIMEOUT_MS
+      );
+
+      const rawText = response.text;
+      if (!rawText) {
+        throw new Error(`Empty response body from ${model}`);
+      }
+
+      const parsedJson: unknown = JSON.parse(rawText);
+      const data = validate(parsedJson);
+      return { data, model };
+    } catch (err) {
+      lastError = err;
+    }
+  }
+
+  throw lastError instanceof Error
+    ? lastError
+    : new Error("All Gemini Flash candidates unavailable");
+}
+
 export async function generateAirQualityPlan(
   telemetry: CityTelemetry,
   request: PlanRequest,
@@ -485,28 +536,18 @@ export async function generateAirQualityPlan(
     const ai = new GoogleGenAI({ apiKey });
     const systemInstruction = buildSystemInstruction(telemetry, request, impact);
 
-    const response = await runWithTimeout(
-      ai.models.generateContent({
-        model: GEMINI_MODEL,
-        contents: `Generate a structured, hyper-local winter air quality action plan for this Indian household in ${telemetry.resolvedName}.`,
-        config: {
+    const { data: validated, model } =
+      await generateStructuredJsonWithFallback(
+        ai,
+        {
+          contents: `Generate a structured, hyper-local winter air quality action plan for this Indian household in ${telemetry.resolvedName}.`,
           systemInstruction,
-          responseMimeType: "application/json",
           responseSchema: PLAN_RESPONSE_SCHEMA,
           temperature: 0.25,
-          abortSignal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
         },
-      }),
-      GEMINI_TIMEOUT_MS
-    );
+        (raw) => GeminiPlanSchema.parse(raw)
+      );
 
-    const rawText = response.text;
-    if (!rawText) {
-      throw new Error("Empty Gemini response body");
-    }
-
-    const parsedJson: unknown = JSON.parse(rawText);
-    const validated = GeminiPlanSchema.parse(parsedJson);
     const { plan, sanitizerTriggered } = sanitizePlanOutput(
       validated,
       request.hasPurifier,
@@ -516,7 +557,7 @@ export async function generateAirQualityPlan(
     return {
       plan,
       audit: {
-        model: GEMINI_MODEL,
+        model,
         mode: "gemini-live",
         activeConstraints,
         sanitizerTriggered,
@@ -589,28 +630,18 @@ export async function generateFollowUpAnswer(
       `Respond concisely to the household's follow-up question in 2–4 grounded sentences plus one concrete action tip.`,
     ].join("\n");
 
-    const response = await runWithTimeout(
-      ai.models.generateContent({
-        model: GEMINI_MODEL,
-        contents: `Household Follow-Up Question: "${request.question}"`,
-        config: {
+    const { data: validated, model } =
+      await generateStructuredJsonWithFallback(
+        ai,
+        {
+          contents: `Household Follow-Up Question: "${request.question}"`,
           systemInstruction,
-          responseMimeType: "application/json",
           responseSchema: FOLLOWUP_RESPONSE_SCHEMA,
           temperature: 0.2,
-          abortSignal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
         },
-      }),
-      GEMINI_TIMEOUT_MS
-    );
+        (raw) => FollowUpResponseSchema.parse(raw)
+      );
 
-    const rawText = response.text;
-    if (!rawText) {
-      throw new Error("Empty Gemini follow-up response");
-    }
-
-    const parsedJson: unknown = JSON.parse(rawText);
-    const validated = FollowUpResponseSchema.parse(parsedJson);
     const { reply, sanitizerTriggered } = sanitizeFollowUpOutput(
       validated,
       request.hasPurifier,
@@ -620,7 +651,7 @@ export async function generateFollowUpAnswer(
     return {
       reply,
       audit: {
-        model: GEMINI_MODEL,
+        model,
         mode: "gemini-live",
         activeConstraints,
         sanitizerTriggered,

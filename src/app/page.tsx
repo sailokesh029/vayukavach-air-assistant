@@ -194,7 +194,7 @@ export default function HomePage() {
             {data && (
               <span className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)]">
                 {data.audit.mode === "gemini-live"
-                  ? "Gemini 2.5 Flash Live"
+                  ? `${data.audit.model} Live`
                   : "Deterministic Fallback Mode"}
               </span>
             )}

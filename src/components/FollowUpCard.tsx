@@ -144,10 +144,10 @@ export function FollowUpCard({ formState, resolvedCity }: FollowUpCardProps) {
             <span className="text-xs font-semibold text-[var(--text-primary)]">
               Q: {result.question}
             </span>
-            <span className="font-mono text-[11px] text-[var(--text-secondary)]">
+            <span className="text-[11px] text-[var(--text-secondary)] tabular-nums">
               {result.audit.mode === "gemini-live"
-                ? `Gemini 2.5 Flash (${result.audit.latencyMs}ms)`
-                : `Deterministic Fallback (${result.audit.latencyMs}ms)`}
+                ? `${result.audit.model} (${result.audit.latencyMs} ms)`
+                : `Deterministic Fallback (${result.audit.latencyMs} ms)`}
             </span>
           </div>
           <p className="text-sm text-[var(--text-primary)] leading-relaxed">
