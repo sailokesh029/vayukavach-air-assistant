@@ -63,7 +63,7 @@ export function ActionChecklist({
           </h2>
           <p className="text-xs text-[var(--text-secondary)]">
             {hasPurifier
-              ? "Purifier-assisted schedule & timing"
+              ? "Purifier-assisted schedule & indoor air timing"
               : "Zero-equipment Indian home protocol (no air purifier needed)"}
           </p>
         </div>

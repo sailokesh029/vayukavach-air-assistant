@@ -113,67 +113,81 @@ export function AtmosphericHero3D({
               </div>
 
               {/* Animated SVG Radial Gauge + Immediate Action Summary */}
-              <div className="flex flex-wrap sm:flex-nowrap items-center gap-5 pt-1">
-                <div className="relative h-[116px] w-[116px] shrink-0">
-                  <svg
-                    width="116"
-                    height="116"
-                    viewBox="0 0 116 116"
-                    role="img"
-                    aria-label={`CPCB National AQI score ${cpcb.naqi} out of 500, category ${cpcb.category}`}
-                    className="-rotate-90"
-                  >
-                    <circle
-                      cx="58"
-                      cy="58"
-                      r={radius}
-                      fill="none"
-                      stroke="var(--border-subtle)"
-                      strokeWidth="10"
-                    />
-                    <circle
-                      cx="58"
-                      cy="58"
-                      r={radius}
-                      fill="none"
-                      stroke={cpcb.colorHex}
-                      strokeWidth="10"
-                      strokeLinecap="round"
-                      strokeDasharray={circumference}
-                      strokeDashoffset={strokeDashoffset}
-                      className="vk-gauge-arc"
-                    />
-                  </svg>
-                  <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                    <span
-                      className="font-mono text-3xl font-bold tabular-nums leading-none"
-                      style={{ color: cpcb.colorHex }}
+              <div className="space-y-3.5 pt-1">
+                <div className="flex items-center gap-5">
+                  <div className="relative h-[116px] w-[116px] shrink-0">
+                    <svg
+                      width="116"
+                      height="116"
+                      viewBox="0 0 116 116"
+                      role="img"
+                      aria-label={`CPCB National AQI score ${cpcb.naqi} out of 500, category ${cpcb.category}`}
+                      className="-rotate-90"
                     >
-                      {cpcb.naqi}
-                    </span>
-                    <span className="mt-1 text-[11px] font-medium text-[var(--text-secondary)]">
-                      CPCB NAQI
-                    </span>
+                      <circle
+                        cx="58"
+                        cy="58"
+                        r={radius}
+                        fill="none"
+                        stroke="var(--border-subtle)"
+                        strokeWidth="10"
+                      />
+                      <circle
+                        cx="58"
+                        cy="58"
+                        r={radius}
+                        fill="none"
+                        stroke={cpcb.colorHex}
+                        strokeWidth="10"
+                        strokeLinecap="round"
+                        strokeDasharray={circumference}
+                        strokeDashoffset={strokeDashoffset}
+                        className="vk-gauge-arc"
+                      />
+                    </svg>
+                    <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+                      <span
+                        className="font-mono text-3xl font-bold tabular-nums leading-none"
+                        style={{ color: cpcb.colorHex }}
+                      >
+                        {cpcb.naqi}
+                      </span>
+                      <span className="mt-1 text-[11px] font-medium text-[var(--text-secondary)]">
+                        CPCB NAQI
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="min-w-0 space-y-1">
+                    <p className="text-xs font-medium text-[var(--text-secondary)]">
+                      Active Health Verdict
+                    </p>
+                    <p className="text-sm font-medium text-[var(--text-primary)] leading-snug">
+                      {cpcb.grap?.stage
+                        ? cpcb.grap.triggerSummary
+                        : cpcb.healthAdvisory}
+                    </p>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 flex-1 min-w-[200px]">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2.5">
                     <p className="text-xs text-[var(--text-secondary)]">Best Walk Time</p>
-                    <p className="mt-0.5 text-sm font-bold text-[var(--accent-primary)] tabular-nums">
+                    <p className="mt-0.5 text-sm font-bold text-[var(--accent-primary)] tabular-nums whitespace-nowrap">
                       <span className="font-mono">{safeWindow.startLabel}</span> to{" "}
                       <span className="font-mono">{safeWindow.endLabel}</span>
                     </p>
                   </div>
                   <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2.5">
                     <p className="text-xs text-[var(--text-secondary)]">Lung Dose Cut</p>
-                    <p className="mt-0.5 font-mono text-sm font-bold text-[var(--text-primary)] tabular-nums">
-                      -{impact.doseReductionPct}% ({impact.cigarettesSavedPerDay} cig)
+                    <p className="mt-0.5 text-sm font-bold text-[var(--text-primary)] tabular-nums whitespace-nowrap">
+                      <span className="font-mono">-{impact.doseReductionPct}%</span>{" "}
+                      (<span className="font-mono">{impact.cigarettesSavedPerDay}</span> cig)
                     </p>
                   </div>
                   <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2.5">
                     <p className="text-xs text-[var(--text-secondary)]">Home Mode</p>
-                    <p className="mt-0.5 text-sm font-semibold text-[var(--text-primary)]">
+                    <p className="mt-0.5 text-sm font-semibold text-[var(--text-primary)] whitespace-nowrap">
                       {hasPurifier ? "Purifier + Seal" : "Zero-Equipment"}
                     </p>
                   </div>
@@ -281,34 +295,40 @@ export function AtmosphericHero3D({
                   ))}
                 </div>
 
-                <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
-                  <div>
+                <div className="relative z-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                  <div className="min-w-0">
                     <p className="text-xs font-semibold text-[var(--text-primary)]">
                       Street Breathing Zone (1.5m Height)
                     </p>
-                    <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-                      PM2.5{" "}
-                      <span className="font-mono font-semibold text-[var(--text-primary)] tabular-nums">
-                        {current.pm25}
-                      </span>{" "}
-                      | PM10{" "}
-                      <span className="font-mono font-semibold text-[var(--text-primary)] tabular-nums">
-                        {current.pm10}
-                      </span>{" "}
-                      | NO2{" "}
-                      <span className="font-mono font-semibold text-[var(--text-primary)] tabular-nums">
-                        {current.no2}
-                      </span>{" "}
-                      µg/m³
-                    </p>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--text-secondary)]">
+                      <span className="whitespace-nowrap">
+                        PM2.5{" "}
+                        <span className="font-mono font-semibold text-[var(--text-primary)] tabular-nums">
+                          {current.pm25}
+                        </span>
+                      </span>
+                      <span className="whitespace-nowrap">
+                        PM10{" "}
+                        <span className="font-mono font-semibold text-[var(--text-primary)] tabular-nums">
+                          {current.pm10}
+                        </span>
+                      </span>
+                      <span className="whitespace-nowrap">
+                        NO2{" "}
+                        <span className="font-mono font-semibold text-[var(--text-primary)] tabular-nums">
+                          {current.no2}
+                        </span>{" "}
+                        µg/m³
+                      </span>
+                    </div>
                   </div>
 
-                  <div className="text-right">
-                    <p className="text-xs text-[var(--text-secondary)]">
+                  <div className="shrink-0 border-t sm:border-t-0 sm:border-l border-[var(--border-subtle)] pt-2 sm:pt-0 sm:pl-4 sm:text-right">
+                    <p className="text-xs text-[var(--text-secondary)] whitespace-nowrap">
                       Protected Daily Dose
                     </p>
-                    <p className="font-mono text-lg font-bold text-[var(--accent-primary)] tabular-nums">
-                      {impact.protectedDailyInhaledUg} µg/day
+                    <p className="text-lg font-bold text-[var(--accent-primary)] tabular-nums whitespace-nowrap">
+                      <span className="font-mono">{impact.protectedDailyInhaledUg}</span> µg/day
                     </p>
                   </div>
                 </div>

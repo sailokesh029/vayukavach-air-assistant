@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity, Clock, Gauge, ShieldCheck, Wind } from "lucide-react";
+import { Activity, Gauge, ShieldCheck, TrendingDown, Wind } from "lucide-react";
 import type { PollutantKey } from "@/lib/cpcb";
 import type { CityTelemetry } from "@/lib/telemetry";
 
@@ -9,20 +9,25 @@ interface TelemetryStripProps {
 }
 
 const POLLUTANT_PLAIN_EXPLANATION: Record<PollutantKey, string> = {
-  "PM2.5": "Fine smoke & vehicle exhaust that enters deep lungs",
-  PM10: "Coarse road, soil & construction dust particles",
-  NO2: "Traffic tailpipe & cooking gas irritation",
-  O3: "Afternoon sunlight + traffic ozone smog",
-  SO2: "Fuel & industrial sulfur emissions",
-  CO: "Incomplete combustion & idle traffic exhaust",
+  "PM2.5": "Fine smoke & vehicle exhaust",
+  PM10: "Coarse road & construction dust",
+  NO2: "Traffic tailpipe & stove gas",
+  O3: "Sunlight + traffic ozone smog",
+  SO2: "Fuel & industrial sulfur gas",
+  CO: "Idle traffic & stove exhaust",
 };
 
-export function TelemetryStrip({ telemetry }: TelemetryStripProps) {
-  const { cpcb, inversion, safeWindow } = telemetry;
+const CPCB_PM25_DAILY_LIMIT = 60;
 
-  const morningGuidance =
+export function TelemetryStrip({ telemetry }: TelemetryStripProps) {
+  const { cpcb, inversion, safeWindow, current } = telemetry;
+
+  const pm25Ratio = Math.round((current.pm25 / CPCB_PM25_DAILY_LIMIT) * 10) / 10;
+  const exceedsPm25Limit = current.pm25 > CPCB_PM25_DAILY_LIMIT;
+
+  const trapGuidance =
     inversion.riskLevel === "HIGH"
-      ? "Skip 6–9 AM outdoor walks"
+      ? "Avoid 6 to 9 AM walks"
       : inversion.riskLevel === "MODERATE"
         ? "Prefer afternoon walks"
         : "Low particulate trap risk";
@@ -37,40 +42,49 @@ export function TelemetryStrip({ telemetry }: TelemetryStripProps) {
           1. Today&apos;s Air Snapshot
         </h2>
         <span className="text-xs text-[var(--text-secondary)]">
-          Plain-language breakdown for {telemetry.resolvedName}
+          Live breakdown for {telemetry.resolvedName} (
+          {telemetry.source === "open-meteo-live"
+            ? "Open-Meteo Live"
+            : "Calibrated Baseline"}
+          )
         </span>
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {/* 1. Air Quality Score */}
+        {/* 1. PM2.5 vs 60 µg/m³ Limit */}
         <div className="vk-surface vk-card-lift rounded-xl p-4">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-medium text-[var(--text-secondary)]">
-              Air Quality Score
+              PM2.5 vs 60 µg/m³ Limit
             </span>
             <Gauge className="h-4 w-4 text-[var(--text-secondary)]" aria-hidden="true" />
           </div>
-          <div className="mt-2 flex items-baseline gap-2.5">
+          <div className="mt-2 flex flex-wrap items-baseline gap-2">
             <span
               className="font-mono text-2xl font-bold tabular-nums"
               style={{ color: cpcb.colorHex }}
             >
-              {cpcb.naqi}
+              {current.pm25}
             </span>
+            <span className="text-xs text-[var(--text-secondary)]">µg/m³</span>
             <span
-              className="rounded-md px-2 py-0.5 text-xs font-semibold"
+              className="rounded-md px-2 py-0.5 text-xs font-semibold tabular-nums"
               style={{
-                backgroundColor: cpcb.surfaceTintHex,
-                color: cpcb.colorHex,
+                backgroundColor: exceedsPm25Limit
+                  ? cpcb.surfaceTintHex
+                  : "var(--accent-surface)",
+                color: exceedsPm25Limit
+                  ? cpcb.colorHex
+                  : "var(--accent-primary)",
               }}
             >
-              {cpcb.category}
+              {exceedsPm25Limit
+                ? `${pm25Ratio}× limit`
+                : "Within safe limit"}
             </span>
           </div>
           <p className="mt-1.5 text-xs text-[var(--text-secondary)]">
-            {telemetry.source === "open-meteo-live"
-              ? "Live Open-Meteo telemetry"
-              : "Calibrated city baseline"}
+            CPCB 24h safe benchmark: 60 µg/m³
           </p>
         </div>
 
@@ -92,16 +106,16 @@ export function TelemetryStrip({ telemetry }: TelemetryStripProps) {
               </span>
             )}
           </div>
-          <p className="mt-1.5 text-xs text-[var(--text-secondary)] line-clamp-1">
+          <p className="mt-1.5 text-xs text-[var(--text-secondary)]">
             {POLLUTANT_PLAIN_EXPLANATION[cpcb.dominantPollutant]}
           </p>
         </div>
 
-        {/* 3. Morning Walk Safety */}
+        {/* 3. Inversion Trap Risk */}
         <div className="vk-surface vk-card-lift rounded-xl p-4">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-medium text-[var(--text-secondary)]">
-              Morning Walk Safety
+              Inversion Trap Risk
             </span>
             <Wind className="h-4 w-4 text-[var(--text-secondary)]" aria-hidden="true" />
           </div>
@@ -110,7 +124,7 @@ export function TelemetryStrip({ telemetry }: TelemetryStripProps) {
               {inversion.riskLevel}
             </span>
             <span className="text-xs text-[var(--text-secondary)]">
-              {morningGuidance}
+              {trapGuidance}
             </span>
           </div>
           <p className="mt-1.5 text-xs text-[var(--text-secondary)] tabular-nums">
@@ -119,23 +133,27 @@ export function TelemetryStrip({ telemetry }: TelemetryStripProps) {
           </p>
         </div>
 
-        {/* 4. Best Outdoor Window */}
+        {/* 4. Cleanest Window Air Gain */}
         <div className="vk-surface vk-card-lift rounded-xl p-4">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-medium text-[var(--text-secondary)]">
-              Best Outdoor Window
+              Cleanest Window Gain
             </span>
-            <Clock className="h-4 w-4 text-[var(--accent-primary)]" aria-hidden="true" />
+            <TrendingDown className="h-4 w-4 text-[var(--accent-primary)]" aria-hidden="true" />
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="font-mono text-xl font-bold text-[var(--accent-primary)] tabular-nums">
-              {safeWindow.startLabel} to {safeWindow.endLabel}
+            <span className="font-mono text-2xl font-bold text-[var(--accent-primary)] tabular-nums">
+              -{safeWindow.reductionVsMorningPct}%
+            </span>
+            <span className="text-xs text-[var(--text-secondary)]">
+              vs AM peak
             </span>
           </div>
-          <p className="mt-1.5 inline-flex items-center gap-1 text-xs text-[var(--text-secondary)]">
+          <p className="mt-1.5 inline-flex items-center gap-1 text-xs text-[var(--text-secondary)] tabular-nums">
             <ShieldCheck className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
-            <span className="tabular-nums">
-              <span className="font-mono">{safeWindow.avgPm25}</span> µg/m³ ({safeWindow.reductionVsMorningPct}% cleaner)
+            <span>
+              <span className="font-mono">{safeWindow.avgPm25}</span> vs{" "}
+              <span className="font-mono">{safeWindow.peakMorningPm25}</span> µg/m³
             </span>
           </p>
         </div>

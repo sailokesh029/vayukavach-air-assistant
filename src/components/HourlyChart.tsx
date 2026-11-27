@@ -98,7 +98,7 @@ export function HourlyChart({ data, safeWindow }: HourlyChartProps) {
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart
               data={data}
-              margin={{ top: 10, right: 12, left: -12, bottom: 0 }}
+              margin={{ top: 10, right: 12, left: -4, bottom: 0 }}
             >
               <CartesianGrid strokeDasharray="3 3" stroke="#E2DDD3" />
               <XAxis
@@ -108,8 +108,8 @@ export function HourlyChart({ data, safeWindow }: HourlyChartProps) {
               />
               <YAxis
                 tick={{ fontSize: 11, fill: "#52525B" }}
-                unit=" µg"
-                width={62}
+                unit=" µg/m³"
+                width={74}
               />
               <Tooltip content={<ChartTooltip />} />
 

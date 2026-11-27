@@ -16,7 +16,7 @@ interface PresetBarProps {
   isDirty: boolean;
   isLoading: boolean;
   onSelectPreset: (preset: HouseholdPreset) => void;
-  onChangeForm: (next: PlanRequest) => void;
+  onChangeForm: (next: PlanRequest, immediate?: boolean) => void;
   onSubmitPlan: (payload: PlanRequest) => void;
 }
 
@@ -59,10 +59,13 @@ export function PresetBar({
     ) {
       return;
     }
-    onChangeForm({
-      ...formState,
-      householdMembers: nextMembers,
-    });
+    onChangeForm(
+      {
+        ...formState,
+        householdMembers: nextMembers,
+      },
+      true
+    );
   };
 
   return (
@@ -107,7 +110,7 @@ export function PresetBar({
             type="button"
             aria-expanded={customizeOpen}
             onClick={() => setCustomizeOpen((prev) => !prev)}
-            className="vk-btn vk-focusable inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-3.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] whitespace-nowrap hover:border-[var(--border-strong)]"
+            className="vk-btn vk-focusable inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] whitespace-nowrap hover:border-[var(--border-strong)]"
           >
             <SlidersHorizontal className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
             Customize Home & City
@@ -163,10 +166,13 @@ export function PresetBar({
               id="vk-commute"
               value={formState.commuteMode}
               onChange={(e) =>
-                onChangeForm({
-                  ...formState,
-                  commuteMode: e.target.value as CommuteMode,
-                })
+                onChangeForm(
+                  {
+                    ...formState,
+                    commuteMode: e.target.value as CommuteMode,
+                  },
+                  true
+                )
               }
               className="vk-focusable h-10 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)]"
             >
@@ -189,10 +195,13 @@ export function PresetBar({
               id="vk-cooking"
               value={formState.cookingFuel}
               onChange={(e) =>
-                onChangeForm({
-                  ...formState,
-                  cookingFuel: e.target.value as CookingFuel,
-                })
+                onChangeForm(
+                  {
+                    ...formState,
+                    cookingFuel: e.target.value as CookingFuel,
+                  },
+                  true
+                )
               }
               className="vk-focusable h-10 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)]"
             >
@@ -260,7 +269,10 @@ export function PresetBar({
                 type="checkbox"
                 checked={formState.hasPurifier}
                 onChange={(e) =>
-                  onChangeForm({ ...formState, hasPurifier: e.target.checked })
+                  onChangeForm(
+                    { ...formState, hasPurifier: e.target.checked },
+                    true
+                  )
                 }
                 className="vk-focusable h-4 w-4 rounded accent-[var(--accent-primary)]"
               />
@@ -272,10 +284,13 @@ export function PresetBar({
                 type="checkbox"
                 checked={formState.usesIncenseOrCoils}
                 onChange={(e) =>
-                  onChangeForm({
-                    ...formState,
-                    usesIncenseOrCoils: e.target.checked,
-                  })
+                  onChangeForm(
+                    {
+                      ...formState,
+                      usesIncenseOrCoils: e.target.checked,
+                    },
+                    true
+                  )
                 }
                 className="vk-focusable h-4 w-4 rounded accent-[var(--accent-primary)]"
               />

@@ -209,9 +209,12 @@ export function VayuKavachDashboard({
     loadOrFetchPlan(preset.payload);
   };
 
-  const handleChangeForm = (next: PlanRequest) => {
+  const handleChangeForm = (next: PlanRequest, immediate = false) => {
     setActivePresetId("custom");
     setFormState(next);
+    if (immediate) {
+      loadOrFetchPlan(next);
+    }
   };
 
   const handleSubmitPlan = (payload: PlanRequest) => {
