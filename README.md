@@ -1,36 +1,87 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# VayuKavach — Urban Air Quality Assistant
 
-## Getting Started
+> Deterministic-first, GenAI-second personal winter-smog shield for Indian families: official CPCB NAQI telemetry, 4-microenvironment inhaled-dose physics, and zero-equipment household protection.
 
-First, run the development server:
+**Live Deployment:** [https://vayukavach-air-assistant.vercel.app](https://vayukavach-air-assistant.vercel.app)
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+---
+
+## 1. Problem & Indian Domain Authenticity
+
+Generic air quality apps fail Indian households during winter smog episodes because they show US EPA AQI numbers, suggest buying expensive HEPA purifiers, or recommend "morning walks at 6 AM" during severe ground-level thermal inversions. **VayuKavach** addresses Indian household realities directly:
+
+- **Official Indian CPCB National AQI (NAQI):** Computes exact linear sub-indices across `PM2.5`, `PM10`, `NO2`, `SO2`, `CO` (`µg/m³ → mg/m³`), and `O3`, selecting the dominant pollutant per Central Pollution Control Board rules (`Good` 0–50 through `Severe` 401–500).
+- **Delhi-NCR Scoped GRAP Stages (I–IV):** Displays CAQM Graded Response Action Plan stages strictly for Delhi-NCR cities (`Delhi`, `New Delhi`, `Noida`, `Gurugram`, `Ghaziabad`, `Faridabad`). All other Indian cities (`Hyderabad`, `Bengaluru`, `Mumbai`, etc.) display standard CPCB NAQI Health Advisory bands.
+- **Meteorological Thermal Inversion & Cleanest 2-Hour Window:** Fetches Open-Meteo Air Quality + Weather (`wind_speed_10m`, `relative_humidity_2m`, `temperature_2m`) in parallel (`next: { revalidate: 900 }`) to detect calm morning inversion traps (`06:00–09:00`) and locate the cleanest 2-hour daytime dispersion window (`06:00–21:00`).
+- **Strict Zero-Equipment Constraint (`hasPurifier === false`):** Never recommends buying commercial air purifiers, HEPA/MERV filters, or DIY box-fan builds when a home has no purifier. Enforces zero-cost Indian household protocols: wet-mopping (`pocha`) over dry sweeping (`jhadu`), damp cotton cloth door-gap draft sealing, exhaust-timed *tadka* cooking, fitted N95 masks in traffic, and replacing *agarbatti*/mosquito coils.
+
+---
+
+## 2. System Architecture & Prompt Engineering Strategy
+
+```text
+PresetBar (4 Presets + Custom Household Form)
+   │  POST /api/plan (Zod PlanRequestSchema -> HTTP 400 on invalid payload)
+   ▼
+src/app/api/plan/route.ts (maxDuration = 30s)
+   ├──► Layer 3A: src/lib/telemetry.ts + src/lib/cpcb.ts
+   │       Open-Meteo Geocoding + Parallel AQ & Weather (revalidate: 900, 5s timeout)
+   │       -> CPCB NAQI + Delhi-NCR GRAP + Inversion Index + 2h Safe Window
+   │       -> Calibrated Indian City Fallback if API unavailable
+   ├──► Layer 3B: src/lib/impactModel.ts (Pure client/server parity)
+   │       4-Microenvironment Inhaled Dose (µg/day) + Berkeley Earth Cig Eq + Weekly CO2e
+   └──► Layer 4: src/lib/gemini.ts (@google/genai · gemini-2.5-flash)
+           Strict OpenAPI responseSchema JSON + 8s Timeout + Post-Generation Sanitizer
+           -> Resilient Deterministic Rule-Engine Fallback if key missing/timeout
+   │
+   ▼
+Interactive UI (AtmosphericHero3D · TelemetryStrip · HourlyChart · WhatIfSimulator · ActionChecklist · FollowUpCard · AuditDrawer)
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### GenAI Guardrails
+1. **Grounded Context Injection:** Gemini receives only pre-computed deterministic metrics (`CPCB NAQI`, dominant pollutant, inversion ratio, 2h safe window, and household dose) and is instructed never to invent numbers or give medical diagnoses.
+2. **Typed `responseSchema`:** Uses `@google/genai` `Type` schemas (`GeminiPlanSchema`, `FollowUpResponseSchema`) for deterministic JSON structure with zero fragile regex parsing.
+3. **Post-Generation Sanitizer:** `sanitizePlanOutput()` and `sanitizeFollowUpOutput()` inspect every returned string field and deterministically scrub any accidental purifier/HEPA/MERV mentions when `hasPurifier === false` or off-scope GRAP mentions outside Delhi-NCR (`audit.sanitizerTriggered`).
+4. **Contextual Follow-Up (`POST /api/followup`):** Recomputes live telemetry and impact server-side so follow-up answers stay strictly grounded in the current city readings and household profile.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+---
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## 3. Mathematical & Scientific Formulas
 
-## Learn More
+- **CPCB Linear Sub-Index Interpolation:**
+  $$I = I_{\text{low}} + \frac{C - C_{\text{low}}}{C_{\text{high}} - C_{\text{low}}} \cdot (I_{\text{high}} - I_{\text{low}})$$
+  Overall $\text{NAQI} = \max(I_{\text{PM2.5}}, I_{\text{PM10}}, I_{\text{NO2}}, I_{\text{SO2}}, I_{\text{CO}}, I_{\text{O3}})$.
 
-To learn more about Next.js, take a look at the following resources:
+- **4-Microenvironment Inhaled Dose ($\mu\text{g/day}$):**
+  $$\text{Dose} = \sum_{m \in \{\text{Indoor}, \text{Kitchen}, \text{Commute}, \text{Outdoor}\}} C_m \times \dot{V}_m \times t_m$$
+  Models indoor infiltration (`I/O = 0.82` unsealed vs `0.56` wet-seal without purifier vs `0.24` HEPA), *agarbatti*/coil indoor burden (`+32 µg/m³`), *tadka* cooking spikes (`+95 µg/m³` unvented LPG), roadside two-wheeler/auto multiplier (`1.75×` vs `0.38×` Metro), and outdoor brisk-walk ventilation (`1.65 m³/h` shifted from `06–09 AM` to the 2-hour safe window).
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- **Berkeley Earth Cigarette Equivalence:**
+  $$1\text{ cigarette/day} \approx 22\ \mu\text{g/m}^3\text{ ambient PM}_{2.5}\ (22 \times 18\ \text{m}^3/\text{day} = 396\ \mu\text{g/day inhaled})$$
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- **Weekly $\text{CO}_2\text{e}$ Savings ($\text{kg CO}_2\text{e/week}$):**
+  Accounts for shifting private 2-wheeler (`6.8 kg/wk`) or car commutes (`13.5 kg/wk`) to Metro/shared transit, eliminating indoor combustion (`0.9 kg/wk`), and lid-on cooking efficiency (`0.8 kg/wk`).
 
-## Deploy on Vercel
+---
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## 4. Local Setup, Environment & Verification
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+# 1. Install dependencies
+npm install
+
+# 2. Configure server-side Gemini API key (optional; deterministic fallback works offline)
+cp .env.example .env.local
+# Edit .env.local -> GEMINI_API_KEY="your-google-ai-studio-key"
+
+# 3. Start development server
+npm run dev
+```
+
+### Verification Suite
+```bash
+npm test        # Vitest unit tests (schemas, CPCB, mocked Open-Meteo, dose math, sanitizer)
+npm run typecheck  # Strict TypeScript check (tsc --noEmit)
+npm run lint       # ESLint + React 19 / Next.js 16 checks
+npm run build      # Production Next.js build verification
+```

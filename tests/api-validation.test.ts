@@ -1,0 +1,166 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { POST as planPost } from "@/app/api/plan/route";
+import { POST as followUpPost } from "@/app/api/followup/route";
+import {
+  buildDeterministicFallbackPlan,
+  generateAirQualityPlan,
+  generateFollowUpAnswer,
+  sanitizeFollowUpOutput,
+  sanitizePlanOutput,
+} from "@/lib/gemini";
+import { computeImpactSummary, DEFAULT_ACTIVE_LEVERS } from "@/lib/impactModel";
+import {
+  containsForbiddenEquipmentTerm,
+  HOUSEHOLD_PRESETS,
+} from "@/lib/schemas";
+import { buildCalibratedFallbackTelemetry } from "@/lib/telemetry";
+
+describe("Phase 3: API Validation, Post-Generation Sanitizer & Deterministic Fallback", () => {
+  const originalKey = process.env.GEMINI_API_KEY;
+
+  afterEach(() => {
+    process.env.GEMINI_API_KEY = originalKey;
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("returns HTTP 400 on invalid or malformed payloads for /api/plan and /api/followup", async () => {
+    const badJsonReq = new Request("http://localhost/api/plan", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{bad-json",
+    });
+    const badJsonRes = await planPost(badJsonReq);
+    expect(badJsonRes.status).toBe(400);
+
+    const invalidPlanReq = new Request("http://localhost/api/plan", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        city: "X",
+        hasPurifier: false,
+        commuteMode: "invalid_mode",
+        cookingFuel: "lpg_no_exhaust",
+        usesIncenseOrCoils: false,
+        householdMembers: {
+          elderOrRespiratory: false,
+          schoolChild: false,
+          adultCommuter: false,
+        },
+      }),
+    });
+    const invalidPlanRes = await planPost(invalidPlanReq);
+    expect(invalidPlanRes.status).toBe(400);
+    const invalidPlanBody = await invalidPlanRes.json();
+    expect(invalidPlanBody.fieldErrors).toBeDefined();
+
+    const invalidFollowUpReq = new Request("http://localhost/api/followup", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...HOUSEHOLD_PRESETS[1].payload,
+        question: "?",
+      }),
+    });
+    const invalidFollowUpRes = await followUpPost(invalidFollowUpReq);
+    expect(invalidFollowUpRes.status).toBe(400);
+  });
+
+  it("sanitizes forbidden HEPA/MERV/purifier terms when hasPurifier === false and strips GRAP outside Delhi-NCR", () => {
+    const telemetry = buildCalibratedFallbackTelemetry("Hyderabad", "test");
+    const request = HOUSEHOLD_PRESETS[1].payload; // Hyderabad, hasPurifier: false
+    const impact = computeImpactSummary(telemetry, request, DEFAULT_ACTIVE_LEVERS);
+    const dirtyPlan = buildDeterministicFallbackPlan(telemetry, request, impact);
+
+    // Inject forbidden phrases across multiple fields
+    dirtyPlan.headlineVerdict =
+      "GRAP Stage III alert: buy a HEPA air purifier immediately.";
+    dirtyPlan.roomHacks[0].protocol =
+      "Build a DIY box-fan filter with MERV 13 tape in the bedroom.";
+
+    const { plan: cleaned, sanitizerTriggered } = sanitizePlanOutput(
+      dirtyPlan,
+      false,
+      false
+    );
+
+    expect(sanitizerTriggered).toBe(true);
+    expect(containsForbiddenEquipmentTerm(cleaned.headlineVerdict)).toBe(false);
+    expect(containsForbiddenEquipmentTerm(cleaned.roomHacks[0].protocol)).toBe(
+      false
+    );
+    expect(cleaned.headlineVerdict).not.toMatch(/\bGRAP\b/i);
+
+    const dirtyFollowUp = sanitizeFollowUpOutput(
+      {
+        answer: "During GRAP Stage II, run an air purifier with HEPA filter.",
+        actionTip: "Order a Corsi-Rosenthal box-fan purifier tonight.",
+      },
+      false,
+      false
+    );
+
+    expect(dirtyFollowUp.sanitizerTriggered).toBe(true);
+    expect(containsForbiddenEquipmentTerm(dirtyFollowUp.reply.answer)).toBe(
+      false
+    );
+    expect(containsForbiddenEquipmentTerm(dirtyFollowUp.reply.actionTip)).toBe(
+      false
+    );
+    expect(dirtyFollowUp.reply.answer).not.toMatch(/\bGRAP\b/i);
+  });
+
+  it("serves resilient deterministic fallback when GEMINI_API_KEY is absent", async () => {
+    delete process.env.GEMINI_API_KEY;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new Error("Offline unit test");
+      })
+    );
+
+    const delhiPayload = HOUSEHOLD_PRESETS[0].payload; // Delhi, hasPurifier: false
+    const telemetry = buildCalibratedFallbackTelemetry("Delhi", "offline");
+    const impact = computeImpactSummary(
+      telemetry,
+      delhiPayload,
+      DEFAULT_ACTIVE_LEVERS
+    );
+
+    const planResult = await generateAirQualityPlan(
+      telemetry,
+      delhiPayload,
+      impact
+    );
+    expect(planResult.audit.mode).toBe("deterministic-fallback");
+    expect(planResult.audit.sanitizerTriggered).toBe(false);
+    expect(containsForbiddenEquipmentTerm(JSON.stringify(planResult.plan))).toBe(
+      false
+    );
+
+    const followUpResult = await generateFollowUpAnswer(
+      telemetry,
+      {
+        ...delhiPayload,
+        question: "Should we open windows at 7 AM while cooking?",
+      },
+      impact
+    );
+    expect(followUpResult.audit.mode).toBe("deterministic-fallback");
+    expect(followUpResult.reply.answer).toContain("Delhi");
+
+    // End-to-end API route smoke check offline
+    const apiRes = await planPost(
+      new Request("http://localhost/api/plan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(HOUSEHOLD_PRESETS[2].payload), // Bengaluru
+      })
+    );
+    expect(apiRes.status).toBe(200);
+    const json = await apiRes.json();
+    expect(json.telemetry.cpcb.grap).toBeNull();
+    expect(json.audit.mode).toBe("deterministic-fallback");
+    expect(json.plan.routineBlocks.length).toBeGreaterThanOrEqual(3);
+  });
+});

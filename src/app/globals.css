@@ -1,26 +1,125 @@
+/* Hallmark · app-screen · editorial atmospheric telemetry · DESIGN.md locked system */
+/* Hallmark · pre-emit critique: P5 H5 E5 S5 R4 V5 · weakest: R, 3D depth parallax kept strictly to 3 functional atmospheric planes without decorative glow */
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg-canvas: #f7f5f0;
+  --bg-surface: #fcfbf8;
+  --bg-muted: #efeae6;
+  --border-subtle: #d8d3c8;
+  --border-strong: #bdb6a7;
+  --text-primary: #18181b;
+  --text-secondary: #52525b;
+  --text-on-accent: #fcfbf8;
+  --accent-primary: #0f766e;
+  --accent-surface: #ccfbf1;
+  --danger-ink: #dc2626;
+  --danger-text: #991b1b;
+  --danger-surface: #fee2e2;
+  --danger-border: rgba(220, 38, 38, 0.4);
+  --neutral-line: #71717a;
+  --scroll-y: 0;
+  --tilt-x: 0deg;
+  --tilt-y: 0deg;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-background: var(--bg-canvas);
+  --color-foreground: var(--text-primary);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
+html,
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  overflow-x: clip;
+  width: 100%;
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.vk-surface {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+}
+
+.vk-muted {
+  background: var(--bg-muted);
+  border: 1px solid var(--border-subtle);
+}
+
+.vk-card-lift {
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms ease;
+}
+
+.vk-card-lift:hover {
+  transform: translate3d(0, -2px, 0);
+  border-color: var(--border-strong);
+}
+
+.vk-focusable:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+.vk-btn {
+  transition: transform 120ms ease, opacity 150ms ease,
+    background-color 150ms ease, border-color 150ms ease;
+}
+
+.vk-btn:active:not(:disabled) {
+  transform: translate3d(0, 1px, 0);
+}
+
+.vk-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.vk-3d-perspective {
+  perspective: 1100px;
+}
+
+.vk-3d-stage {
+  transform-style: preserve-3d;
+  transform: rotateX(var(--tilt-x)) rotateY(var(--tilt-y));
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.vk-3d-plane-back {
+  transform: translate3d(0, calc(var(--scroll-y) * -0.025px), -28px);
+}
+
+.vk-3d-plane-mid {
+  transform: translate3d(0, calc(var(--scroll-y) * -0.015px), 18px);
+}
+
+.vk-3d-plane-front {
+  transform: translate3d(0, calc(var(--scroll-y) * -0.008px), 44px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vk-card-lift,
+  .vk-btn,
+  .vk-3d-stage {
+    transition: none;
+  }
+
+  .vk-card-lift:hover,
+  .vk-btn:active:not(:disabled) {
+    transform: none;
+  }
+
+  .vk-3d-stage,
+  .vk-3d-plane-back,
+  .vk-3d-plane-mid,
+  .vk-3d-plane-front {
+    transform: none;
+  }
 }
