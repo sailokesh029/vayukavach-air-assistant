@@ -75,14 +75,14 @@ export const RoomCategorySchema = z.enum([
 ]);
 
 export const GeminiPlanSchema = z.object({
-  headlineVerdict: z.string().min(10).max(260),
-  inversionWarning: z.string().min(10).max(280),
+  headlineVerdict: z.string().min(10).max(400),
+  inversionWarning: z.string().min(10).max(420),
   familyDirectives: z
     .array(
       z.object({
-        member: z.string().min(2).max(60),
+        member: z.string().min(2).max(80),
         riskLevel: z.enum(["high", "moderate", "guarded"]),
-        directive: z.string().min(10).max(240),
+        directive: z.string().min(10).max(360),
       })
     )
     .min(1)
@@ -90,9 +90,9 @@ export const GeminiPlanSchema = z.object({
   routineBlocks: z
     .array(
       z.object({
-        timeWindow: z.string().min(3).max(40),
-        title: z.string().min(3).max(80),
-        action: z.string().min(10).max(240),
+        timeWindow: z.string().min(3).max(60),
+        title: z.string().min(3).max(100),
+        action: z.string().min(10).max(360),
         tag: RoutineTagSchema,
       })
     )
@@ -102,16 +102,16 @@ export const GeminiPlanSchema = z.object({
     .array(
       z.object({
         room: RoomCategorySchema,
-        protocol: z.string().min(10).max(220),
-        whyItWorks: z.string().min(10).max(200),
+        protocol: z.string().min(10).max(340),
+        whyItWorks: z.string().min(10).max(320),
       })
     )
     .min(3)
     .max(5),
   sustainableSwap: z.object({
-    title: z.string().min(4).max(90),
-    detail: z.string().min(10).max(240),
-    co2eNote: z.string().min(5).max(160),
+    title: z.string().min(4).max(120),
+    detail: z.string().min(10).max(360),
+    co2eNote: z.string().min(5).max(240),
   }),
 });
 

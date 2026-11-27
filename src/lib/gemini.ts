@@ -16,7 +16,7 @@ const GEMINI_MODEL_CANDIDATES = [
   "gemini-3.8-flash",
 ] as const;
 const GEMINI_MODEL = GEMINI_MODEL_CANDIDATES[0];
-const GEMINI_ATTEMPT_TIMEOUT_MS = 4500;
+const GEMINI_ATTEMPT_TIMEOUT_MS = 12000;
 
 export interface GeminiAuditMetadata {
   model: string;
@@ -283,7 +283,7 @@ function buildSystemInstruction(
     `1. ${grapRule}`,
     `2. ${equipmentRule}`,
     `3. Never diagnose medical conditions or prescribe medications/inhalers. Recommend consulting a doctor for persistent symptoms.`,
-    `4. Keep every item crisp, culturally grounded in Indian homes (tadka, pocha, morning walk, school bus, metro/auto), and directly tied to the numbers above.`,
+    `4. Keep every item crisp (1-2 concise sentences under 180 characters each), culturally grounded in Indian homes (tadka, pocha, morning walk, school bus, metro/auto), and directly tied to the numbers above.`,
   ].join("\n");
 }
 
