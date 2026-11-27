@@ -326,7 +326,10 @@ export function analyzeThermalInversion(
   };
 }
 
-function buildCalibratedHourly(profile: CalibratedCityProfile): HourlyTelemetryPoint[] {
+function buildCalibratedHourly(
+  profile: CalibratedCityProfile,
+  datePrefix: string
+): HourlyTelemetryPoint[] {
   // Realistic Indian winter diurnal curve: 06-09 AM inversion peak, 13-16 PM mixing dip, 20-23 PM evening traffic/inversion peak
   const diurnalMultipliers = [
     1.12, 1.08, 1.05, 1.04, 1.08, 1.18, // 00-05
@@ -334,8 +337,6 @@ function buildCalibratedHourly(profile: CalibratedCityProfile): HourlyTelemetryP
     0.72, 0.64, 0.62, 0.66, 0.74, 0.88, // 12-17
     1.04, 1.18, 1.28, 1.32, 1.26, 1.18, // 18-23
   ];
-
-  const today = new Date().toISOString().slice(0, 10);
 
   return diurnalMultipliers.map((mult, hourOfDay) => {
     const isAfternoon = hourOfDay >= 12 && hourOfDay <= 16;
@@ -349,7 +350,7 @@ function buildCalibratedHourly(profile: CalibratedCityProfile): HourlyTelemetryP
       Math.round((profile.tempC + (isAfternoon ? 6.5 : -1.5)) * 10) / 10;
 
     return {
-      isoTime: `${today}T${String(hourOfDay).padStart(2, "0")}:00`,
+      isoTime: `${datePrefix}T${String(hourOfDay).padStart(2, "0")}:00`,
       hourLabel: formatHourLabel(hourOfDay),
       hourOfDay,
       pm25: Math.round(profile.basePm25 * mult * 10) / 10,
@@ -364,7 +365,8 @@ function buildCalibratedHourly(profile: CalibratedCityProfile): HourlyTelemetryP
 
 export function buildCalibratedFallbackTelemetry(
   city: string,
-  reason: string
+  reason: string,
+  fixedIso?: string
 ): CityTelemetry {
   const key = city.trim().toLowerCase().split(",")[0].trim();
   const profile: CalibratedCityProfile = CALIBRATED_CITIES[key] ?? {
@@ -380,7 +382,8 @@ export function buildCalibratedFallbackTelemetry(
     tempC: 16.0,
   };
 
-  const hourly = buildCalibratedHourly(profile);
+  const timestamp = fixedIso ?? new Date().toISOString();
+  const hourly = buildCalibratedHourly(profile, timestamp.slice(0, 10));
   const safeWindow = findCleanestTwoHourWindow(hourly);
   const inversion = analyzeThermalInversion(hourly, safeWindow);
 
@@ -404,7 +407,7 @@ export function buildCalibratedFallbackTelemetry(
     timezone: "Asia/Kolkata",
     source: "calibrated-fallback",
     fallbackReason: reason,
-    fetchedAtIso: new Date().toISOString(),
+    fetchedAtIso: timestamp,
     current,
     cpcb,
     inversion,

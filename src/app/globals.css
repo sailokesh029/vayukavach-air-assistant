@@ -1,5 +1,5 @@
 /* Hallmark · app-screen · editorial atmospheric telemetry · DESIGN.md locked system */
-/* Hallmark · pre-emit critique: P5 H5 E5 S5 R4 V5 · weakest: R, 3D depth parallax kept strictly to 3 functional atmospheric planes without decorative glow */
+/* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V5 · cut stacked text boxes in hero in favor of a radial CPCB dial and animated atmospheric cross-section */
 @import "tailwindcss";
 
 :root {
@@ -13,6 +13,9 @@
   --text-on-accent: #fcfbf8;
   --accent-primary: #0f766e;
   --accent-surface: #ccfbf1;
+  --sky-top: #ece8df;
+  --sky-horizon: #f4f1ea;
+  --skyline-ink: #27272a;
   --danger-ink: #dc2626;
   --danger-text: #991b1b;
   --danger-surface: #fee2e2;
@@ -53,8 +56,8 @@ body {
 }
 
 .vk-card-lift {
-  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 180ms ease;
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 200ms ease;
 }
 
 .vk-card-lift:hover {
@@ -68,7 +71,7 @@ body {
 }
 
 .vk-btn {
-  transition: transform 120ms ease, opacity 150ms ease,
+  transition: transform 140ms ease, opacity 150ms ease,
     background-color 150ms ease, border-color 150ms ease;
 }
 
@@ -88,33 +91,88 @@ body {
 .vk-3d-stage {
   transform-style: preserve-3d;
   transform: rotateX(var(--tilt-x)) rotateY(var(--tilt-y));
-  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform;
 }
 
 .vk-3d-plane-back {
-  transform: translate3d(0, calc(var(--scroll-y) * -0.025px), -28px);
+  transform: translate3d(0, calc(var(--scroll-y) * -0.02px), -24px);
 }
 
 .vk-3d-plane-mid {
   transform: translate3d(
     0,
-    calc(var(--lid-offset, 0px) + var(--scroll-y) * -0.015px),
+    calc(var(--lid-offset, 0px) + var(--scroll-y) * -0.012px),
     18px
   );
-  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 550ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .vk-3d-plane-front {
-  transform: translate3d(0, calc(var(--scroll-y) * -0.008px), 44px);
+  transform: translate3d(0, calc(var(--scroll-y) * -0.006px), 40px);
+}
+
+@keyframes vkFloat {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(6px, -8px, 0);
+  }
+}
+
+@keyframes vkHazeDrift {
+  0%,
+  100% {
+    transform: translate3d(-2%, 0, 0);
+  }
+  50% {
+    transform: translate3d(2%, 0, 0);
+  }
+}
+
+@keyframes vkFadeUp {
+  from {
+    opacity: 0.92;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.vk-aerosol-float {
+  animation: vkFloat 6s ease-in-out infinite;
+}
+
+.vk-haze-drift {
+  animation: vkHazeDrift 9s ease-in-out infinite;
+}
+
+.vk-enter {
+  animation: vkFadeUp 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.vk-gauge-arc {
+  transition: stroke-dashoffset 650ms cubic-bezier(0.22, 1, 0.36, 1),
+    stroke 300ms ease;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .vk-card-lift,
   .vk-btn,
   .vk-3d-stage,
-  .vk-3d-plane-mid {
+  .vk-3d-plane-mid,
+  .vk-gauge-arc {
     transition: none;
+  }
+
+  .vk-aerosol-float,
+  .vk-haze-drift,
+  .vk-enter {
+    animation: none;
   }
 
   .vk-card-lift:hover,

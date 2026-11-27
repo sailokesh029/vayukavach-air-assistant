@@ -14,14 +14,13 @@ import type { ImpactSummary } from "./impactModel";
 const GEMINI_MODEL_CANDIDATES = [
   "gemini-3.5-flash-lite",
   "gemini-3.1-flash-lite",
-  "gemini-3.8-flash",
 ] as const;
 const GEMINI_MODEL = GEMINI_MODEL_CANDIDATES[0];
-const GEMINI_ATTEMPT_TIMEOUT_MS = 7500;
+const GEMINI_ATTEMPT_TIMEOUT_MS = 6000;
 
 export interface GeminiAuditMetadata {
   model: string;
-  mode: "gemini-live" | "deterministic-fallback";
+  mode: "gemini-live" | "deterministic-fallback" | "deterministic-preview";
   activeConstraints: string[];
   sanitizerTriggered: boolean;
   latencyMs: number;
@@ -534,6 +533,31 @@ async function generateStructuredJsonWithFallback<T>(
   throw lastError instanceof Error
     ? lastError
     : new Error("All Gemini Flash candidates unavailable");
+}
+
+export function buildInstantPreviewPlan(
+  telemetry: CityTelemetry,
+  request: PlanRequest,
+  impact: ImpactSummary
+): GeneratedPlanResult {
+  const start = performance.now();
+  const allowGrap = telemetry.cpcb.grap !== null;
+  const fallback = buildDeterministicFallbackPlan(telemetry, request, impact);
+  const { plan, sanitizerTriggered } = sanitizePlanOutput(
+    fallback,
+    request.hasPurifier,
+    allowGrap
+  );
+  return {
+    plan,
+    audit: {
+      model: GEMINI_MODEL,
+      mode: "deterministic-preview",
+      activeConstraints: buildActiveConstraints(telemetry, request),
+      sanitizerTriggered,
+      latencyMs: Math.max(1, Math.round(performance.now() - start)),
+    },
+  };
 }
 
 export async function generateAirQualityPlan(

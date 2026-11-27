@@ -1,0 +1,60 @@
+import { NextResponse } from "next/server";
+import { PlanRequestSchema } from "@/lib/schemas";
+import { getCityTelemetry } from "@/lib/telemetry";
+import {
+  computeImpactSummary,
+  DEFAULT_ACTIVE_LEVERS,
+} from "@/lib/impactModel";
+import { buildInstantPreviewPlan } from "@/lib/gemini";
+
+export const maxDuration = 15;
+
+export async function POST(request: Request) {
+  let rawBody: unknown;
+  try {
+    rawBody = await request.json();
+  } catch {
+    return NextResponse.json(
+      { error: "Malformed JSON request body." },
+      { status: 400 }
+    );
+  }
+
+  const parsed = PlanRequestSchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return NextResponse.json(
+      {
+        error: "Invalid household or city parameters.",
+        fieldErrors: parsed.error.flatten().fieldErrors,
+      },
+      { status: 400 }
+    );
+  }
+
+  try {
+    const payload = parsed.data;
+    const telemetry = await getCityTelemetry(payload.city);
+    const impact = computeImpactSummary(
+      telemetry,
+      payload,
+      DEFAULT_ACTIVE_LEVERS
+    );
+    const { plan, audit } = buildInstantPreviewPlan(
+      telemetry,
+      payload,
+      impact
+    );
+
+    return NextResponse.json({
+      telemetry,
+      impact,
+      plan,
+      audit,
+    });
+  } catch {
+    return NextResponse.json(
+      { error: "Unable to load live city telemetry right now." },
+      { status: 500 }
+    );
+  }
+}

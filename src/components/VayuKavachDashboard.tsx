@@ -1,0 +1,361 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Shield } from "lucide-react";
+import {
+  HOUSEHOLD_PRESETS,
+  type GeminiPlan,
+  type HouseholdPreset,
+  type PlanRequest,
+} from "@/lib/schemas";
+import type { CityTelemetry } from "@/lib/telemetry";
+import {
+  computeHourlyDoseComparison,
+  computeImpactSummary,
+  DEFAULT_ACTIVE_LEVERS,
+  type ActiveLevers,
+  type ImpactSummary,
+  type LeverKey,
+} from "@/lib/impactModel";
+import type { GeminiAuditMetadata } from "@/lib/gemini";
+import { ScrollParallaxProvider } from "@/components/MotionLayer";
+import { AtmosphericHero3D } from "@/components/AtmosphericHero3D";
+import { PresetBar } from "@/components/PresetBar";
+import { TelemetryStrip } from "@/components/TelemetryStrip";
+import { HourlyChart } from "@/components/HourlyChart";
+import { WhatIfSimulator } from "@/components/WhatIfSimulator";
+import { ActionChecklist } from "@/components/ActionChecklist";
+import { FollowUpCard } from "@/components/FollowUpCard";
+import { AuditDrawer } from "@/components/AuditDrawer";
+
+export interface PlanApiResponse {
+  telemetry: CityTelemetry;
+  impact: ImpactSummary;
+  plan: GeminiPlan;
+  audit: GeminiAuditMetadata;
+}
+
+const DEFAULT_PRESET = HOUSEHOLD_PRESETS[0];
+
+async function postJsonApi(
+  endpoint: "/api/telemetry" | "/api/plan",
+  payload: PlanRequest,
+  signal: AbortSignal
+): Promise<PlanApiResponse> {
+  const res = await fetch(endpoint, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+    signal,
+  });
+
+  const json = await res.json();
+  if (!res.ok) {
+    const fieldMessages = json?.fieldErrors
+      ? Object.values(json.fieldErrors as Record<string, string[] | undefined>)
+          .flat()
+          .filter(Boolean)
+          .join(" ")
+      : "";
+    const message = fieldMessages
+      ? `${json?.error || "Invalid parameters."} ${fieldMessages}`
+      : json?.error || "Unable to fetch air quality plan.";
+    throw new Error(message);
+  }
+
+  return json as PlanApiResponse;
+}
+
+export function VayuKavachDashboard({
+  initialData,
+}: {
+  initialData: PlanApiResponse;
+}) {
+  const [activePresetId, setActivePresetId] = useState<
+    HouseholdPreset["id"] | "custom"
+  >(DEFAULT_PRESET.id);
+  const [formState, setFormState] = useState<PlanRequest>(
+    DEFAULT_PRESET.payload
+  );
+  const [submittedRequest, setSubmittedRequest] = useState<PlanRequest>(
+    DEFAULT_PRESET.payload
+  );
+  const [activeLevers, setActiveLevers] = useState<ActiveLevers>(
+    DEFAULT_ACTIVE_LEVERS
+  );
+  const [data, setData] = useState<PlanApiResponse>(initialData);
+  const [isTelemetryLoading, setIsTelemetryLoading] = useState<boolean>(false);
+  const [isAiRefining, setIsAiRefining] = useState<boolean>(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const abortRef = useRef<AbortController | null>(null);
+  const cacheRef = useRef<Map<string, PlanApiResponse>>(new Map());
+
+  const runDualStageFetch = (payload: PlanRequest, key: string) => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    setIsTelemetryLoading(true);
+    setIsAiRefining(true);
+    setErrorMsg(null);
+
+    let aiResolved = false;
+
+    // Stage 1: Fast Open-Meteo Telemetry + Instant Preview (<350ms)
+    postJsonApi("/api/telemetry", payload, controller.signal)
+      .then((fastRes) => {
+        if (controller.signal.aborted || aiResolved) return;
+        setSubmittedRequest(payload);
+        setData(fastRes);
+      })
+      .catch((err: unknown) => {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        // Stage 2 still handles full resolution or error reporting
+      })
+      .finally(() => {
+        if (abortRef.current === controller) {
+          setIsTelemetryLoading(false);
+        }
+      });
+
+    // Stage 2: Full Gemini AI Synthesis in parallel (caches complete result)
+    postJsonApi("/api/plan", payload, controller.signal)
+      .then((aiRes) => {
+        if (controller.signal.aborted) return;
+        aiResolved = true;
+        cacheRef.current.set(key, aiRes);
+        setSubmittedRequest(payload);
+        setData(aiRes);
+        setErrorMsg(null);
+      })
+      .catch((err: unknown) => {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        setErrorMsg(
+          err instanceof Error
+            ? err.message
+            : "Unable to reach VayuKavach backend. Check your connection and retry."
+        );
+      })
+      .finally(() => {
+        if (abortRef.current === controller) {
+          setIsTelemetryLoading(false);
+          setIsAiRefining(false);
+        }
+      });
+  };
+
+  useEffect(() => {
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const defaultKey = JSON.stringify(DEFAULT_PRESET.payload);
+    let aiDone = false;
+
+    postJsonApi("/api/telemetry", DEFAULT_PRESET.payload, controller.signal)
+      .then((fastRes) => {
+        if (controller.signal.aborted || aiDone) return;
+        setData(fastRes);
+      })
+      .catch(() => {
+        // Keep SSR initial snapshot if offline
+      });
+
+    postJsonApi("/api/plan", DEFAULT_PRESET.payload, controller.signal)
+      .then((aiRes) => {
+        if (controller.signal.aborted) return;
+        aiDone = true;
+        cacheRef.current.set(defaultKey, aiRes);
+        setData(aiRes);
+      })
+      .catch((err: unknown) => {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        setErrorMsg(
+          err instanceof Error
+            ? err.message
+            : "Live update failed; showing calibrated local shield."
+        );
+      })
+      .finally(() => {
+        if (abortRef.current === controller) {
+          setIsAiRefining(false);
+        }
+      });
+
+    return () => {
+      controller.abort();
+    };
+  }, []);
+
+  const loadOrFetchPlan = (payload: PlanRequest) => {
+    const key = JSON.stringify(payload);
+    const cached = cacheRef.current.get(key);
+    if (cached) {
+      abortRef.current?.abort();
+      setIsTelemetryLoading(false);
+      setIsAiRefining(false);
+      setErrorMsg(null);
+      setSubmittedRequest(payload);
+      setData(cached);
+      return;
+    }
+
+    runDualStageFetch(payload, key);
+  };
+
+  const handleSelectPreset = (preset: HouseholdPreset) => {
+    setActivePresetId(preset.id);
+    setFormState(preset.payload);
+    setActiveLevers(DEFAULT_ACTIVE_LEVERS);
+    loadOrFetchPlan(preset.payload);
+  };
+
+  const handleChangeForm = (next: PlanRequest) => {
+    setActivePresetId("custom");
+    setFormState(next);
+  };
+
+  const handleSubmitPlan = (payload: PlanRequest) => {
+    setActiveLevers(DEFAULT_ACTIVE_LEVERS);
+    loadOrFetchPlan(payload);
+  };
+
+  const handleToggleLever = (key: LeverKey) => {
+    setActiveLevers((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const isDirty = useMemo(
+    () => JSON.stringify(formState) !== JSON.stringify(submittedRequest),
+    [formState, submittedRequest]
+  );
+
+  const liveImpact = useMemo(
+    () => computeImpactSummary(data.telemetry, submittedRequest, activeLevers),
+    [data.telemetry, submittedRequest, activeLevers]
+  );
+
+  const hourlySeries = useMemo(
+    () =>
+      computeHourlyDoseComparison(
+        data.telemetry,
+        submittedRequest,
+        activeLevers
+      ),
+    [data.telemetry, submittedRequest, activeLevers]
+  );
+
+  return (
+    <ScrollParallaxProvider>
+      <div className="min-h-dvh w-full">
+        {/* Clean Editorial Masthead */}
+        <header className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+          <div className="mx-auto flex max-w-[1360px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--accent-primary)] text-[var(--text-on-accent)]">
+                <Shield className="h-4 w-4" aria-hidden="true" />
+              </div>
+              <div>
+                <h1 className="text-base sm:text-lg font-bold tracking-tight text-[var(--text-primary)]">
+                  VayuKavach: Urban Air Quality Assistant
+                </h1>
+                <p className="text-xs text-[var(--text-secondary)]">
+                  Indian Winter Smog Telemetry & Household Dose Shield
+                </p>
+              </div>
+            </div>
+
+            <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-3 py-1 text-xs font-medium text-[var(--text-secondary)]">
+              {isAiRefining
+                ? "Syncing live Gemini AI..."
+                : data.audit.mode === "gemini-live"
+                  ? `${data.audit.model} Live`
+                  : "Deterministic Shield Active"}
+            </span>
+          </div>
+        </header>
+
+        <main className="mx-auto max-w-[1360px] px-4 py-5 sm:px-6 lg:px-8 space-y-6">
+          <PresetBar
+            activePresetId={activePresetId}
+            formState={formState}
+            isDirty={isDirty}
+            isLoading={isTelemetryLoading}
+            onSelectPreset={handleSelectPreset}
+            onChangeForm={handleChangeForm}
+            onSubmitPlan={handleSubmitPlan}
+          />
+
+          {errorMsg && (
+            <div
+              role="alert"
+              className="rounded-xl border border-[var(--danger-border)] bg-[var(--danger-surface)] px-4 py-3 text-sm font-medium text-[var(--danger-text)]"
+            >
+              {errorMsg}
+            </div>
+          )}
+
+          <AtmosphericHero3D
+            telemetry={data.telemetry}
+            impact={liveImpact}
+            hasPurifier={submittedRequest.hasPurifier}
+            isAiRefining={isAiRefining}
+          />
+
+          <TelemetryStrip telemetry={data.telemetry} />
+
+          {/* Section 2: Interactive Analytics & 0ms Habit Simulator */}
+          <section
+            aria-label="Step 2: Exposure Curve and Interactive Habit Simulator"
+            className="space-y-3"
+          >
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="text-base font-bold text-[var(--text-primary)]">
+                2. When Air Is Safest & Habit Simulator
+              </h2>
+              <span className="text-xs text-[var(--text-secondary)]">
+                Toggle daily habits on the right to see your exposure drop live
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+              <div className="lg:col-span-7 min-w-0">
+                <HourlyChart
+                  data={hourlySeries}
+                  safeWindow={data.telemetry.safeWindow}
+                />
+              </div>
+              <div className="lg:col-span-5 min-w-0">
+                <WhatIfSimulator
+                  hasPurifier={submittedRequest.hasPurifier}
+                  commuteMode={submittedRequest.commuteMode}
+                  activeLevers={activeLevers}
+                  impact={liveImpact}
+                  onToggleLever={handleToggleLever}
+                />
+              </div>
+            </div>
+          </section>
+
+          <ActionChecklist
+            key={`${data.telemetry.resolvedName}-${data.telemetry.fetchedAtIso}-${data.audit.mode}`}
+            plan={data.plan}
+            hasPurifier={submittedRequest.hasPurifier}
+            auditMode={data.audit.mode}
+            isAiRefining={isAiRefining}
+          />
+
+          <FollowUpCard
+            key={`followup-${data.telemetry.resolvedName}-${data.telemetry.fetchedAtIso}`}
+            formState={submittedRequest}
+            resolvedCity={data.telemetry.resolvedName}
+          />
+
+          <AuditDrawer
+            telemetry={data.telemetry}
+            impact={liveImpact}
+            audit={data.audit}
+          />
+        </main>
+      </div>
+    </ScrollParallaxProvider>
+  );
+}

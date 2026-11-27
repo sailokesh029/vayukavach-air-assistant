@@ -84,6 +84,33 @@ export function WhatIfSimulator({
           </div>
         </div>
 
+        {/* Visual Dose Reduction Bar */}
+        <div className="mb-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2.5">
+          <div className="flex items-center justify-between text-xs mb-1.5">
+            <span className="font-medium text-[var(--text-secondary)]">
+              Daily Lung Dose Cut
+            </span>
+            <span className="font-semibold text-[var(--accent-primary)] tabular-nums">
+              <span className="font-mono">{impact.doseReductionPct}%</span> reduction ({impact.baselineDailyInhaledUg} to {impact.protectedDailyInhaledUg} µg)
+            </span>
+          </div>
+          <div
+            role="progressbar"
+            aria-label="Inhaled PM2.5 dose reduction percentage"
+            aria-valuenow={impact.doseReductionPct}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            className="h-2 w-full rounded-full bg-[var(--bg-muted)] overflow-hidden"
+          >
+            <div
+              className="h-full rounded-full bg-[var(--accent-primary)] transition-transform duration-300 origin-left"
+              style={{
+                transform: `scaleX(${Math.min(1, Math.max(0.02, impact.doseReductionPct / 100))})`,
+              }}
+            />
+          </div>
+        </div>
+
         {/* 4 Toggleable Intervention Levers */}
         <div className="space-y-2">
           {levers.map((lever) => {

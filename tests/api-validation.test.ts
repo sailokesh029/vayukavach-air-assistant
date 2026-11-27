@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { POST as planPost } from "@/app/api/plan/route";
+import { POST as telemetryPost } from "@/app/api/telemetry/route";
 import { POST as followUpPost } from "@/app/api/followup/route";
 import {
   buildDeterministicFallbackPlan,
@@ -162,5 +163,18 @@ describe("Phase 3: API Validation, Post-Generation Sanitizer & Deterministic Fal
     expect(json.telemetry.cpcb.grap).toBeNull();
     expect(json.audit.mode).toBe("deterministic-fallback");
     expect(json.plan.routineBlocks.length).toBeGreaterThanOrEqual(3);
+
+    // Fast /api/telemetry preview endpoint check
+    const telRes = await telemetryPost(
+      new Request("http://localhost/api/telemetry", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(HOUSEHOLD_PRESETS[1].payload), // Hyderabad
+      })
+    );
+    expect(telRes.status).toBe(200);
+    const telJson = await telRes.json();
+    expect(telJson.audit.mode).toBe("deterministic-preview");
+    expect(telJson.telemetry.cpcb.grap).toBeNull();
   });
 });
