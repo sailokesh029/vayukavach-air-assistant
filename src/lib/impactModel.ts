@@ -58,20 +58,27 @@ export const DEFAULT_ACTIVE_LEVERS: ActiveLevers = {
   kitchenTadkaProtocol: true,
 };
 
-export function getImpactLevers(hasPurifier: boolean): LeverDefinition[] {
+export function getImpactLevers(
+  hasPurifier: boolean,
+  commuteMode?: CommuteMode
+): LeverDefinition[] {
+  const isWfh = commuteMode === "wfh";
   return [
     {
       key: "shiftWalkWindow",
       title: "Shift Walk to 2h Cleanest Window",
       description:
-        "Move morning walk & errands out of 6–9 AM inversion into the afternoon mixing window.",
+        "Move outdoor walk & errands out of peak smog hours into the cleanest 2-hour window.",
       zeroEquipmentSafe: true,
     },
     {
       key: "commuteShield",
-      title: "Metro / AC Recirculate + Fitted N95",
-      description:
-        "Replace open roadside tailpipe exposure with enclosed transit or a nose-clip sealed N95.",
+      title: isWfh
+        ? "Fitted N95 for Quick Local Errands"
+        : "Metro / AC Recirculate + Fitted N95",
+      description: isWfh
+        ? "Wear a nose-clip sealed N95 when stepping onto busy roads for market or school pickups."
+        : "Replace open roadside tailpipe exposure with enclosed transit or a nose-clip sealed N95.",
       zeroEquipmentSafe: true,
     },
     {
@@ -121,7 +128,7 @@ const WEEKLY_COMMUTE_CO2E_SAVED_KG: Record<CommuteMode, number> = {
   car_recirculate: 13.5,
   walk_cycle: 0.4,
   metro_ac_bus: 1.2,
-  wfh: 0.5,
+  wfh: 0,
 };
 
 function round1(val: number): number {

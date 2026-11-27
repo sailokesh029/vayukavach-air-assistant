@@ -1,6 +1,7 @@
 "use client";
 
 import { Cigarette, Flame, Leaf, SlidersHorizontal } from "lucide-react";
+import type { CommuteMode } from "@/lib/schemas";
 import {
   getImpactLevers,
   type ActiveLevers,
@@ -10,6 +11,7 @@ import {
 
 interface WhatIfSimulatorProps {
   hasPurifier: boolean;
+  commuteMode: CommuteMode;
   activeLevers: ActiveLevers;
   impact: ImpactSummary;
   onToggleLever: (key: LeverKey) => void;
@@ -17,11 +19,12 @@ interface WhatIfSimulatorProps {
 
 export function WhatIfSimulator({
   hasPurifier,
+  commuteMode,
   activeLevers,
   impact,
   onToggleLever,
 }: WhatIfSimulatorProps) {
-  const levers = getImpactLevers(hasPurifier);
+  const levers = getImpactLevers(hasPurifier, commuteMode);
 
   return (
     <div className="vk-surface rounded-2xl p-4 sm:p-5 flex flex-col justify-between h-full">

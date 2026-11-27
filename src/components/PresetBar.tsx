@@ -12,6 +12,7 @@ import {
 interface PresetBarProps {
   activePresetId: HouseholdPreset["id"] | "custom";
   formState: PlanRequest;
+  isDirty: boolean;
   isLoading: boolean;
   onSelectPreset: (preset: HouseholdPreset) => void;
   onChangeForm: (next: PlanRequest) => void;
@@ -35,6 +36,7 @@ const COOKING_LABELS: Array<{ value: CookingFuel; label: string }> = [
 export function PresetBar({
   activePresetId,
   formState,
+  isDirty,
   isLoading,
   onSelectPreset,
   onChangeForm,
@@ -72,8 +74,16 @@ export function PresetBar({
           <h2 className="text-sm font-semibold text-[var(--text-primary)]">
             1-Click Household Scenarios
           </h2>
-          <span className="text-xs text-[var(--text-secondary)]">
-            Select a city profile or customize below
+          <span
+            className={`text-xs ${
+              isDirty
+                ? "font-semibold text-[var(--accent-primary)]"
+                : "text-[var(--text-secondary)]"
+            }`}
+          >
+            {isDirty
+              ? "Edits pending, click Update Plan"
+              : "Select a city profile or customize below"}
           </span>
         </div>
 
@@ -137,6 +147,8 @@ export function PresetBar({
             required
             minLength={2}
             maxLength={80}
+            pattern="[a-zA-Z0-9\s,.\-]+"
+            title="Letters, numbers, spaces, commas, periods, or hyphens only"
             value={formState.city}
             onChange={(e) =>
               onChangeForm({ ...formState, city: e.target.value })

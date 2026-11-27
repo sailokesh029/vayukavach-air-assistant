@@ -50,7 +50,16 @@ async function requestPlanApi(
 
   const json = await res.json();
   if (!res.ok) {
-    throw new Error(json?.error || "Unable to fetch air quality plan.");
+    const fieldMessages = json?.fieldErrors
+      ? Object.values(json.fieldErrors as Record<string, string[] | undefined>)
+          .flat()
+          .filter(Boolean)
+          .join(" ")
+      : "";
+    const message = fieldMessages
+      ? `${json?.error || "Invalid parameters."} ${fieldMessages}`
+      : json?.error || "Unable to fetch air quality plan.";
+    throw new Error(message);
   }
 
   return json as PlanApiResponse;
@@ -157,6 +166,11 @@ export default function HomePage() {
     setActiveLevers((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
+  const isDirty = useMemo(
+    () => JSON.stringify(formState) !== JSON.stringify(submittedRequest),
+    [formState, submittedRequest]
+  );
+
   const liveImpact = useMemo(() => {
     if (!data) return null;
     return computeImpactSummary(data.telemetry, submittedRequest, activeLevers);
@@ -205,6 +219,7 @@ export default function HomePage() {
           <PresetBar
             activePresetId={activePresetId}
             formState={formState}
+            isDirty={isDirty}
             isLoading={isLoading}
             onSelectPreset={handleSelectPreset}
             onChangeForm={handleChangeForm}
@@ -261,6 +276,7 @@ export default function HomePage() {
                 <div className="lg:col-span-5 min-w-0">
                   <WhatIfSimulator
                     hasPurifier={submittedRequest.hasPurifier}
+                    commuteMode={submittedRequest.commuteMode}
                     activeLevers={activeLevers}
                     impact={liveImpact}
                     onToggleLever={handleToggleLever}
@@ -275,6 +291,7 @@ export default function HomePage() {
               />
 
               <FollowUpCard
+                key={`followup-${data.telemetry.resolvedName}-${data.telemetry.fetchedAtIso}`}
                 formState={submittedRequest}
                 resolvedCity={data.telemetry.resolvedName}
               />

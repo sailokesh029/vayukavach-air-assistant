@@ -61,4 +61,29 @@ describe("Impact Math Engine (4-Microenvironment Dose, Berkeley Earth & CO2e)", 
     expect(series).toHaveLength(24);
     expect(series.filter((p) => p.inSafeWindow)).toHaveLength(2);
   });
+
+  it("adapts commute lever copy and CO2e savings cleanly when commuteMode is wfh", () => {
+    const wfhLevers = getImpactLevers(false, "wfh");
+    const commuteLever = wfhLevers.find((l) => l.key === "commuteShield");
+    expect(commuteLever?.title).toContain("N95");
+    expect(commuteLever?.description).not.toContain("Metro");
+
+    const telemetry = buildCalibratedFallbackTelemetry("Bengaluru", "unit-test");
+    const wfhImpact = computeImpactSummary(
+      telemetry,
+      {
+        ...HOUSEHOLD_PRESETS[2].payload,
+        commuteMode: "wfh",
+        cookingFuel: "electric_induction",
+        usesIncenseOrCoils: false,
+      },
+      {
+        shiftWalkWindow: false,
+        commuteShield: true,
+        wetSealZeroBurn: false,
+        kitchenTadkaProtocol: false,
+      }
+    );
+    expect(wfhImpact.weeklyCo2eSavedKg).toBe(0);
+  });
 });

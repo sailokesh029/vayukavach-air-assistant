@@ -13,10 +13,11 @@ import type { ImpactSummary } from "./impactModel";
 
 const GEMINI_MODEL_CANDIDATES = [
   "gemini-3.5-flash-lite",
+  "gemini-3.1-flash-lite",
   "gemini-3.8-flash",
 ] as const;
 const GEMINI_MODEL = GEMINI_MODEL_CANDIDATES[0];
-const GEMINI_ATTEMPT_TIMEOUT_MS = 12000;
+const GEMINI_ATTEMPT_TIMEOUT_MS = 7500;
 
 export interface GeminiAuditMetadata {
   model: string;
@@ -337,37 +338,70 @@ export function buildDeterministicFallbackPlan(
       ? "Cover pots with lids while simmering and crack the kitchen window only during the safe afternoon window."
       : "Turn on the exhaust fan (or crack only the kitchen window) while cooking tadka, cover pans, and close up once cooking ends.";
 
-  return {
-    headlineVerdict: `${grapPrefix}${telemetry.resolvedName} CPCB NAQI is ${cpcb.naqi} (${cpcb.category}), driven by ${cpcb.dominantPollutant}. Following all household protocols cuts daily inhaled PM2.5 by ${impact.doseReductionPct}% (${impact.cigarettesSavedPerDay} cig eq/day saved).`,
-    inversionWarning: `${inversion.explanation} Avoid outdoor exertion from 6–9 AM and schedule errands inside ${safeWindow.startLabel}–${safeWindow.endLabel}.`,
-    familyDirectives: directives,
-    routineBlocks: [
-      {
+  const safeInMorning = safeWindow.startHour >= 6 && safeWindow.startHour <= 9;
+  const safeInEvening = safeWindow.startHour >= 19;
+
+  const morningBlock = safeInMorning
+    ? {
+        timeWindow: `${safeWindow.startLabel} – ${safeWindow.endLabel}`,
+        title: "Cleanest Morning Window & Pocha",
+        action: `PM2.5 is lowest during ${safeWindow.startLabel}–${safeWindow.endLabel} (${safeWindow.avgPm25} µg/m³ avg). Take outdoor walks now and finish wet pocha mopping indoors.`,
+        tag: "shift" as const,
+      }
+    : {
         timeWindow: "06:00 – 09:30 AM",
         title: "Morning Inversion Lockdown",
         action: `Keep balcony doors shut; postpone morning walks and finish wet pocha mopping instead of dry jhadu sweeping.`,
-        tag: "avoid",
-      },
+        tag: "avoid" as const,
+      };
+
+  const windowOrMiddayBlock = safeInMorning
+    ? {
+        timeWindow: "01:00 – 04:00 PM",
+        title: "Midday Traffic & Ozone Guard",
+        action:
+          "Limit prolonged afternoon roadside errands if ozone or traffic peaks; run kitchen exhaust while preparing lunch.",
+        tag: "avoid" as const,
+      }
+    : {
+        timeWindow: `${safeWindow.startLabel} – ${safeWindow.endLabel}`,
+        title: "Cleanest 2-Hour Window",
+        action: `Lowest PM2.5 slot (${safeWindow.avgPm25} µg/m³ avg, ${safeWindow.reductionVsMorningPct}% cleaner than morning peak). Cross-ventilate for 20 minutes and take outdoor walks now.`,
+        tag: "shift" as const,
+      };
+
+  const eveningBlock = safeInEvening
+    ? {
+        timeWindow: `After ${safeWindow.endLabel}`,
+        title: "Post-Window Night Seal",
+        action: request.hasPurifier
+          ? "Close outer windows after the clean window ends, stop incense/coils, and keep the bedroom purifier running on night mode."
+          : "Close outer windows after the clean window ends, tuck a damp cloth draft seal at the main door, and replace coils/agarbatti with electric vaporizers.",
+        tag: "indoor-hack" as const,
+      }
+    : {
+        timeWindow: "07:30 – 10:30 PM",
+        title: "Evening Seal & Zero-Smoke Night",
+        action: request.hasPurifier
+          ? "Close windows after sunset, stop incense/coils, and keep the bedroom purifier running on quiet night mode."
+          : "Close windows after sunset, place a damp cloth draft seal at the main door bottom, and replace coils/agarbatti with electric vaporizers.",
+        tag: "indoor-hack" as const,
+      };
+
+  return {
+    headlineVerdict: `${grapPrefix}${telemetry.resolvedName} CPCB NAQI is ${cpcb.naqi} (${cpcb.category}), driven by ${cpcb.dominantPollutant}. Following all household protocols cuts daily inhaled PM2.5 by ${impact.doseReductionPct}% (${impact.cigarettesSavedPerDay} cig eq/day saved).`,
+    inversionWarning: `${inversion.explanation} Favor ${safeWindow.startLabel}–${safeWindow.endLabel} for outdoor errands and ventilation.`,
+    familyDirectives: directives,
+    routineBlocks: [
+      morningBlock,
       {
         timeWindow: "08:00 – 09:00 AM",
         title: "Tadka & School Transit Guard",
         action: `${kitchenProtocol} Ensure schoolchildren use a properly fitted N95 mask while waiting at traffic intersections.`,
         tag: "commute",
       },
-      {
-        timeWindow: `${safeWindow.startLabel} – ${safeWindow.endLabel}`,
-        title: "Cleanest 2-Hour Window",
-        action: `Best atmospheric dispersion slot (${safeWindow.avgPm25} µg/m³ avg, ${safeWindow.reductionVsMorningPct}% cleaner). Open cross-windows for 20 minutes and take outdoor walks now.`,
-        tag: "shift",
-      },
-      {
-        timeWindow: "07:30 – 10:30 PM",
-        title: "Evening Seal & Zero-Smoke Night",
-        action: request.hasPurifier
-          ? "Close windows after sunset, stop incense/coils, and keep the bedroom purifier running on quiet night mode."
-          : "Close windows after sunset, place a damp cloth draft seal at the main door bottom, and replace coils/agarbatti with electric vaporizers.",
-        tag: "indoor-hack",
-      },
+      windowOrMiddayBlock,
+      eveningBlock,
     ],
     roomHacks: [
       {
@@ -477,6 +511,7 @@ async function generateStructuredJsonWithFallback<T>(
             responseMimeType: "application/json",
             responseSchema: params.responseSchema,
             temperature: params.temperature,
+            maxOutputTokens: 1100,
             abortSignal: AbortSignal.timeout(GEMINI_ATTEMPT_TIMEOUT_MS),
           },
         }),

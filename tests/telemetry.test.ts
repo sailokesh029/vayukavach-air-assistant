@@ -130,4 +130,23 @@ describe("Telemetry Engine (Mocked Open-Meteo & Calibrated Fallback)", () => {
     expect(inversion.riskLevel).toBe("HIGH");
     expect(inversion.morningTrapRatio).toBe(3);
   });
+
+  it("caps thermal inversion risk below HIGH when morning PM2.5 stays in Good/Satisfactory bounds", () => {
+    const cleanMorning: HourlyTelemetryPoint[] = Array.from({ length: 24 }, (_, h) => ({
+      isoTime: `2026-11-27T${String(h).padStart(2, "0")}:00`,
+      hourLabel: `${h}`,
+      hourOfDay: h,
+      pm25: h >= 6 && h <= 9 ? 28 : 20,
+      pm10: 45,
+      no2: 20,
+      windSpeedKmh: 2.5,
+      relativeHumidityPct: 85,
+      temperatureC: 19,
+    }));
+
+    const window = findCleanestTwoHourWindow(cleanMorning);
+    const inversion = analyzeThermalInversion(cleanMorning, window);
+    expect(inversion.riskLevel).toBe("LOW");
+    expect(inversion.trapActive).toBe(false);
+  });
 });

@@ -73,7 +73,7 @@ export function HourlyChart({ data, safeWindow }: HourlyChartProps) {
   const safeStartPoint = data.find((d) => d.hourOfDay === safeWindow.startHour);
   const safeEndPoint =
     data.find((d) => d.hourOfDay === safeWindow.endHour) ??
-    data.find((d) => d.hourOfDay === safeWindow.endHour - 1);
+    data[data.length - 1];
 
   return (
     <div className="vk-surface rounded-2xl p-4 sm:p-5 flex flex-col justify-between h-full">
@@ -109,7 +109,7 @@ export function HourlyChart({ data, safeWindow }: HourlyChartProps) {
               <YAxis
                 tick={{ fontSize: 11, fill: "#52525B" }}
                 unit=" µg"
-                width={52}
+                width={62}
               />
               <Tooltip content={<ChartTooltip />} />
 
@@ -170,6 +170,10 @@ export function HourlyChart({ data, safeWindow }: HourlyChartProps) {
         <span className="inline-flex items-center gap-1.5">
           <span className="h-0.5 w-4 border-t-2 border-dashed border-[var(--neutral-line)]" />
           Ambient PM2.5
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-2.5 w-3.5 rounded-sm border border-[var(--accent-primary)]/50 bg-[var(--accent-surface)]" />
+          Cleanest 2h Band
         </span>
       </div>
     </div>

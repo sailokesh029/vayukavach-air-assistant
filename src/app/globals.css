@@ -97,7 +97,12 @@ body {
 }
 
 .vk-3d-plane-mid {
-  transform: translate3d(0, calc(var(--scroll-y) * -0.015px), 18px);
+  transform: translate3d(
+    0,
+    calc(var(--lid-offset, 0px) + var(--scroll-y) * -0.015px),
+    18px
+  );
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .vk-3d-plane-front {
@@ -107,7 +112,8 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .vk-card-lift,
   .vk-btn,
-  .vk-3d-stage {
+  .vk-3d-stage,
+  .vk-3d-plane-mid {
     transition: none;
   }
 

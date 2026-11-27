@@ -30,7 +30,7 @@ src/app/api/plan/route.ts (maxDuration = 30s)
    │       -> Calibrated Indian City Fallback if API unavailable
    ├──► Layer 3B: src/lib/impactModel.ts (Pure client/server parity)
    │       4-Microenvironment Inhaled Dose (µg/day) + Berkeley Earth Cig Eq + Weekly CO2e
-   └──► Layer 4: src/lib/gemini.ts (@google/genai · gemini-3.5-flash-lite -> gemini-3.8-flash)
+   └──► Layer 4: src/lib/gemini.ts (@google/genai · gemini-3.5-flash-lite -> gemini-3.1-flash-lite -> gemini-3.8-flash)
            Strict OpenAPI responseSchema JSON + 8s Timeout + Post-Generation Sanitizer
            -> Resilient Deterministic Rule-Engine Fallback if key missing/timeout
    │

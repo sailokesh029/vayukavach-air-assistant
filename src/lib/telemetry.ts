@@ -281,24 +281,39 @@ export function analyzeThermalInversion(
       : 1;
 
   let riskLevel: InversionAnalysis["riskLevel"] = "LOW";
-  if (
-    (windSpeedKmh < 6 && relativeHumidityPct >= 72) ||
-    (temperatureC <= 16 && windSpeedKmh < 7.5) ||
-    morningTrapRatio >= 1.35
-  ) {
-    riskLevel = "HIGH";
-  } else if (windSpeedKmh < 10 || relativeHumidityPct >= 65 || morningTrapRatio >= 1.15) {
-    riskLevel = "MODERATE";
+  if (morningAvgPm25 >= 60) {
+    if (
+      (windSpeedKmh < 6 && relativeHumidityPct >= 72) ||
+      (temperatureC <= 16 && windSpeedKmh < 7.5) ||
+      morningTrapRatio >= 1.35
+    ) {
+      riskLevel = "HIGH";
+    } else if (
+      windSpeedKmh < 10 ||
+      relativeHumidityPct >= 65 ||
+      morningTrapRatio >= 1.15
+    ) {
+      riskLevel = "MODERATE";
+    }
+  } else if (morningAvgPm25 >= 35) {
+    if (
+      (windSpeedKmh < 6 && relativeHumidityPct >= 72) ||
+      morningTrapRatio >= 1.3
+    ) {
+      riskLevel = "MODERATE";
+    }
   }
 
   const trapActive = riskLevel !== "LOW";
 
   const explanation =
     riskLevel === "HIGH"
-      ? `Active thermal inversion trap: calm ${windSpeedKmh} km/h winds and ${relativeHumidityPct}% morning humidity pin pollutants at 1.5m breathing height (${morningTrapRatio}× denser than the ${safeWindow.startLabel}–${safeWindow.endLabel} dispersion window).`
+      ? `Active thermal inversion trap: calm ${windSpeedKmh} km/h winds and ${relativeHumidityPct}% morning humidity pin PM2.5 (${Math.round(morningAvgPm25)} µg/m³) at 1.5m breathing height (${morningTrapRatio}× denser than the ${safeWindow.startLabel}–${safeWindow.endLabel} window).`
       : riskLevel === "MODERATE"
-        ? `Moderate morning stagnation (${windSpeedKmh} km/h wind, ${relativeHumidityPct}% RH). Morning PM2.5 runs ${morningTrapRatio}× higher than the ${safeWindow.startLabel}–${safeWindow.endLabel} window.`
-        : `Favorable dispersion (${windSpeedKmh} km/h wind). Still avoid peak rush-hour kerbside traffic and favor the ${safeWindow.startLabel}–${safeWindow.endLabel} window.`;
+        ? `Moderate morning stagnation (${windSpeedKmh} km/h wind, ${relativeHumidityPct}% RH, morning PM2.5 ~${Math.round(morningAvgPm25)} µg/m³). Favor the ${safeWindow.startLabel}–${safeWindow.endLabel} window.`
+        : morningAvgPm25 < 60
+          ? `Low particulate trap risk: morning PM2.5 stays within CPCB Good/Satisfactory bounds (~${Math.round(morningAvgPm25)} µg/m³) with ${windSpeedKmh} km/h wind. Prefer the ${safeWindow.startLabel}–${safeWindow.endLabel} window for outdoor activity.`
+          : `Favorable dispersion (${windSpeedKmh} km/h wind). Still avoid peak rush-hour kerbside traffic and favor the ${safeWindow.startLabel}–${safeWindow.endLabel} window.`;
 
   return {
     riskLevel,
@@ -485,7 +500,7 @@ export async function getCityTelemetry(city: string): Promise<CityTelemetry> {
       new Intl.DateTimeFormat("en-US", {
         timeZone: location.timezone || "Asia/Kolkata",
         hour: "2-digit",
-        hour12: false,
+        hourCycle: "h23",
       }).format(new Date())
     );
     const currentIndex = Math.min(

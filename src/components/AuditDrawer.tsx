@@ -108,7 +108,13 @@ export function AuditDrawer({ telemetry, impact, audit }: AuditDrawerProps) {
                         {m.name}
                       </td>
                       <td className="px-3 py-2 text-[var(--text-secondary)]">
-                        <span className="font-mono">{m.hours}</span> hours
+                        {m.hours === 0 ? (
+                          <span>0 hours (WFH)</span>
+                        ) : (
+                          <>
+                            <span className="font-mono">{m.hours}</span> hours
+                          </>
+                        )}
                       </td>
                       <td className="px-3 py-2 font-mono text-[var(--danger-ink)]">
                         {m.baselineUg}

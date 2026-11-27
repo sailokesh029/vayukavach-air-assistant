@@ -1,5 +1,6 @@
 "use client";
 
+import type { CSSProperties } from "react";
 import { Wind, Droplets, Thermometer, ShieldAlert, ShieldCheck } from "lucide-react";
 import type { CityTelemetry } from "@/lib/telemetry";
 import type { ImpactSummary } from "@/lib/impactModel";
@@ -33,13 +34,13 @@ export function AtmosphericHero3D({
 }: AtmosphericHero3DProps) {
   const { cpcb, inversion, safeWindow, current } = telemetry;
 
-  // Higher inversion risk compresses the boundary lid downward toward the 1.5m breathing zone
+  // Higher inversion risk nudges the boundary lid closer to the 1.5m breathing zone without overlapping Layer 3
   const lidOffsetPx =
     inversion.riskLevel === "HIGH"
-      ? 54
+      ? 12
       : inversion.riskLevel === "MODERATE"
-        ? 30
-        : 10;
+        ? 5
+        : 0;
 
   const visibleSpeckCount =
     cpcb.naqi >= 301 ? 12 : cpcb.naqi >= 201 ? 9 : cpcb.naqi >= 101 ? 6 : 3;
@@ -133,7 +134,7 @@ export function AtmosphericHero3D({
             </div>
 
             {/* Right 3-Layer CSS 3D Inversion & Breathing Zone Stack */}
-            <div className="lg:col-span-7 relative min-h-[250px] sm:min-h-[270px] overflow-visible flex flex-col justify-between py-2">
+            <div className="lg:col-span-7 relative min-h-[280px] overflow-visible flex flex-col justify-between gap-3 py-2">
               {/* Layer 1 (Back): Upper Atmosphere & Dispersion Ceiling */}
               <div
                 className="vk-3d-plane-back relative rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-4 py-3"
@@ -159,7 +160,7 @@ export function AtmosphericHero3D({
                   </div>
                 </div>
                 <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                  Afternoon mixing peak opens{" "}
+                  Cleanest 2-hour window opens{" "}
                   <span className="font-semibold text-[var(--accent-primary)] tabular-nums">
                     {safeWindow.startLabel} to {safeWindow.endLabel}
                   </span>{" "}
@@ -169,12 +170,14 @@ export function AtmosphericHero3D({
 
               {/* Layer 2 (Mid): Dynamic Thermal Inversion Lid */}
               <div
-                className="vk-3d-plane-mid relative rounded-xl border px-4 py-2.5 transition-transform duration-300 ease-out motion-reduce:transition-none"
-                style={{
-                  transform: `translate3d(0, ${lidOffsetPx - 24}px, 18px)`,
-                  borderColor: cpcb.colorHex,
-                  backgroundColor: cpcb.surfaceTintHex,
-                }}
+                className="vk-3d-plane-mid relative rounded-xl border px-4 py-2.5"
+                style={
+                  {
+                    "--lid-offset": `${lidOffsetPx}px`,
+                    borderColor: cpcb.colorHex,
+                    backgroundColor: cpcb.surfaceTintHex,
+                  } as CSSProperties
+                }
               >
                 <div className="flex items-center justify-between gap-2">
                   <span
