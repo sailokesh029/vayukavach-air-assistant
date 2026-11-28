@@ -27,31 +27,31 @@ export function WhatIfSimulator({
   const levers = getImpactLevers(hasPurifier, commuteMode);
 
   return (
-    <div className="vk-surface rounded-2xl p-4 sm:p-5 flex flex-col justify-between h-full">
-      <div>
-        <div className="flex items-center justify-between gap-2 mb-3">
+    <div className="vk-surface rounded-2xl p-5 sm:p-6 flex flex-col justify-between h-full">
+      <div className="space-y-4">
+        <div className="flex items-start justify-between gap-2">
           <div>
-            <h2 className="text-base font-semibold text-[var(--text-primary)]">
+            <h3 className="text-base font-semibold text-[var(--text-primary)]">
               What-If Impact Simulator
-            </h2>
+            </h3>
             <p className="text-xs text-[var(--text-secondary)]">
-              Instant 0ms household math (Berkeley Earth & 4-zone dose)
+              Instant 0ms household math (Berkeley Earth &amp; 4-zone dose)
             </p>
           </div>
           <SlidersHorizontal
-            className="h-4 w-4 text-[var(--accent-primary)]"
+            className="h-4 w-4 text-[var(--accent-primary)] shrink-0"
             aria-hidden="true"
           />
         </div>
 
-        {/* Live KPI Strip */}
-        <div className="grid grid-cols-3 gap-2 mb-4">
-          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2.5">
+        {/* Hairline-Divided KPI Summary Row (No Nested Inner Cards) */}
+        <div className="grid grid-cols-3 border-y border-[var(--border-subtle)] py-3 divide-x divide-[var(--border-subtle)]">
+          <div className="pr-3">
             <div className="flex items-center gap-1 text-xs text-[var(--text-secondary)]">
               <Flame className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
               <span>Daily Dose</span>
             </div>
-            <p className="mt-1 font-mono text-base font-bold text-[var(--text-primary)] tabular-nums">
+            <p className="mt-1 font-mono text-lg font-bold text-[var(--text-primary)] tabular-nums">
               {impact.protectedDailyInhaledUg} µg
             </p>
             <p className="text-[11px] text-[var(--accent-primary)] tabular-nums">
@@ -59,12 +59,12 @@ export function WhatIfSimulator({
             </p>
           </div>
 
-          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2.5">
+          <div className="px-3">
             <div className="flex items-center gap-1 text-xs text-[var(--text-secondary)]">
               <Cigarette className="h-3.5 w-3.5 text-[var(--danger-ink)]" aria-hidden="true" />
               <span>Cig Eq Cut</span>
             </div>
-            <p className="mt-1 font-mono text-base font-bold text-[var(--text-primary)] tabular-nums">
+            <p className="mt-1 font-mono text-lg font-bold text-[var(--text-primary)] tabular-nums">
               {impact.cigarettesSavedPerDay}/day
             </p>
             <p className="text-[11px] text-[var(--text-secondary)] tabular-nums">
@@ -72,26 +72,27 @@ export function WhatIfSimulator({
             </p>
           </div>
 
-          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2.5">
+          <div className="pl-3">
             <div className="flex items-center gap-1 text-xs text-[var(--text-secondary)]">
               <Leaf className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
               <span>CO2e Saved</span>
             </div>
-            <p className="mt-1 font-mono text-base font-bold text-[var(--accent-primary)] tabular-nums">
+            <p className="mt-1 font-mono text-lg font-bold text-[var(--accent-primary)] tabular-nums">
               {impact.weeklyCo2eSavedKg} kg
             </p>
             <p className="text-[11px] text-[var(--text-secondary)]">per week</p>
           </div>
         </div>
 
-        {/* Visual Dose Reduction Bar */}
-        <div className="mb-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2.5">
+        {/* Dose Reduction Meter */}
+        <div>
           <div className="flex items-center justify-between text-xs mb-1.5">
             <span className="font-medium text-[var(--text-secondary)]">
               Daily Lung Dose Cut
             </span>
             <span className="font-semibold text-[var(--accent-primary)] tabular-nums">
-              <span className="font-mono">{impact.doseReductionPct}%</span> reduction ({impact.baselineDailyInhaledUg} to {impact.protectedDailyInhaledUg} µg)
+              <span className="font-mono">{impact.doseReductionPct}%</span> reduction (
+              {impact.baselineDailyInhaledUg} to {impact.protectedDailyInhaledUg} µg)
             </span>
           </div>
           <div
@@ -111,17 +112,17 @@ export function WhatIfSimulator({
           </div>
         </div>
 
-        {/* 4 Toggleable Intervention Levers */}
-        <div className="space-y-2">
+        {/* Sleek Hairline List of 4 Interactive Habits */}
+        <div className="divide-y divide-[var(--border-subtle)] rounded-xl bg-[var(--bg-canvas)]/70 overflow-hidden">
           {levers.map((lever) => {
             const checked = activeLevers[lever.key];
             return (
               <label
                 key={lever.key}
-                className={`vk-btn flex items-start gap-3 rounded-xl border p-3 cursor-pointer ${
+                className={`vk-btn flex items-start gap-3 px-3.5 py-3 cursor-pointer transition-colors ${
                   checked
-                    ? "border-[var(--accent-primary)] bg-[var(--accent-surface)]/30"
-                    : "border-[var(--border-subtle)] bg-[var(--bg-canvas)]"
+                    ? "bg-[var(--accent-surface)]/25"
+                    : "hover:bg-[var(--bg-muted)]/40"
                 }`}
               >
                 <input

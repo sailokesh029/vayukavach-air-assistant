@@ -32,15 +32,15 @@ interface PresetBarProps {
 
 const COMMUTE_LABELS: Array<{ value: CommuteMode; label: string; short: string }> = [
   { value: "two_wheeler_auto", label: "Two-Wheeler / Open Auto", short: "2W / Auto" },
-  { value: "walk_cycle", label: "Walk / Cycle", short: "Walk / Cycle" },
+  { value: "walk_cycle", label: "Walk / Cycle", short: "Walk" },
   { value: "car_recirculate", label: "Car (AC Recirculate)", short: "AC Car" },
-  { value: "metro_ac_bus", label: "Metro / AC Bus", short: "Metro / Bus" },
+  { value: "metro_ac_bus", label: "Metro / AC Bus", short: "Metro" },
   { value: "wfh", label: "Work From Home", short: "WFH" },
 ];
 
 const COOKING_LABELS: Array<{ value: CookingFuel; label: string; short: string }> = [
-  { value: "lpg_no_exhaust", label: "LPG Stove (No Chimney/Exhaust)", short: "LPG (No Exhaust)" },
-  { value: "lpg_with_exhaust", label: "LPG Stove + Chimney/Exhaust", short: "LPG + Chimney" },
+  { value: "lpg_no_exhaust", label: "LPG Stove (No Chimney/Exhaust)", short: "LPG" },
+  { value: "lpg_with_exhaust", label: "LPG Stove + Chimney/Exhaust", short: "Chimney" },
   { value: "electric_induction", label: "Electric Induction", short: "Induction" },
 ];
 
@@ -87,31 +87,18 @@ export function PresetBar({
   const cookingShort =
     COOKING_LABELS.find((c) => c.value === formState.cookingFuel)?.short ??
     formState.cookingFuel;
-  const memberCount =
-    Number(formState.householdMembers.elderOrRespiratory) +
-    Number(formState.householdMembers.schoolChild) +
-    Number(formState.householdMembers.adultCommuter);
 
   return (
     <section
-      aria-label="Step 1: City Switcher and Household Settings"
-      className="space-y-3"
+      aria-label="City Switcher and Household Settings"
+      className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]"
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-base font-bold text-[var(--text-primary)]">
-          1. Set Your City, Commute &amp; Home Setup
-        </h2>
-        <span className="text-xs text-[var(--text-secondary)]">
-          Pick a city or open customize to test WFH, AC Car, Induction, Agarbatti, or Schoolchild live
-        </span>
-      </div>
-
-      <div className="vk-surface rounded-2xl p-3.5 sm:p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          {/* Instant 4-City Selector Pills + Near Me GPS */}
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-semibold text-[var(--text-secondary)] mr-1">
-              Quick City:
+      <div className="mx-auto max-w-[1360px] px-4 py-2.5 sm:px-6 lg:px-8">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          {/* Sleek Borderless Segmented City Bar */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-xs font-medium text-[var(--text-secondary)] mr-1">
+              City
             </span>
             {HOUSEHOLD_PRESETS.map((preset) => {
               const isActive = activePresetId === preset.id;
@@ -120,13 +107,13 @@ export function PresetBar({
                   key={preset.id}
                   type="button"
                   onClick={() => onSelectPreset(preset)}
-                  className={`vk-btn vk-focusable inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap ${
+                  className={`vk-btn vk-focusable inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap ${
                     isActive
-                      ? "border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--text-on-accent)]"
-                      : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:border-[var(--border-strong)]"
+                      ? "bg-[var(--text-primary)] text-[var(--bg-surface)]"
+                      : "bg-[var(--bg-muted)]/75 text-[var(--text-primary)] hover:bg-[var(--bg-muted)]"
                   }`}
                 >
-                  <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+                  <MapPin className="h-3 w-3" aria-hidden="true" />
                   {preset.label}
                 </button>
               );
@@ -136,7 +123,7 @@ export function PresetBar({
               type="button"
               disabled={isLocating}
               onClick={onLocateMe}
-              className="vk-btn vk-focusable inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-3.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] whitespace-nowrap hover:border-[var(--accent-primary)]"
+              className="vk-btn vk-focusable inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-transparent px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] whitespace-nowrap hover:border-[var(--accent-primary)]"
             >
               <LocateFixed
                 className={`h-3.5 w-3.5 text-[var(--accent-primary)] ${
@@ -148,26 +135,28 @@ export function PresetBar({
             </button>
           </div>
 
-          {/* Inline Active Setup Hint + Customizer Toggle */}
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-3">
             {isDirty ? (
               <span className="text-xs font-semibold text-[var(--accent-primary)]">
-                City edit pending
+                Edits pending
               </span>
             ) : (
-              <span className="text-xs text-[var(--text-secondary)]">
-                Active: {commuteShort}, {cookingShort}, {memberCount} member
-                {memberCount > 1 ? "s" : ""}
+              <span className="hidden md:inline text-xs text-[var(--text-secondary)]">
+                {commuteShort}, {cookingShort}
+                {formState.hasPurifier ? ", Purifier" : ""}
               </span>
             )}
             <button
               type="button"
               aria-expanded={customizeOpen}
               onClick={() => setCustomizeOpen((prev) => !prev)}
-              className="vk-btn vk-focusable inline-flex items-center gap-2 rounded-full border border-[var(--accent-primary)]/40 bg-[var(--accent-surface)]/45 px-3.5 py-1.5 text-xs font-semibold text-[var(--accent-primary)] whitespace-nowrap hover:border-[var(--accent-primary)]"
+              className="vk-btn vk-focusable inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] whitespace-nowrap hover:border-[var(--border-strong)]"
             >
-              <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-              Customize Home Setup
+              <SlidersHorizontal
+                className="h-3.5 w-3.5 text-[var(--accent-primary)]"
+                aria-hidden="true"
+              />
+              Customize Home
               {customizeOpen ? (
                 <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
               ) : (
@@ -178,7 +167,7 @@ export function PresetBar({
         </div>
 
         {locateError && (
-          <p role="status" className="mt-2.5 text-xs font-medium text-[var(--danger-ink)]">
+          <p role="status" className="mt-2 text-xs font-medium text-[var(--danger-ink)]">
             {locateError}
           </p>
         )}
@@ -189,14 +178,14 @@ export function PresetBar({
               e.preventDefault();
               onSubmitPlan(formState);
             }}
-            className="mt-4 pt-4 border-t border-[var(--border-subtle)] grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-12 lg:items-end vk-enter"
+            className="mt-3 pt-3 pb-1 border-t border-[var(--border-subtle)] grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-12 lg:items-end vk-enter"
           >
             <div className="lg:col-span-3">
               <label
                 htmlFor="vk-city"
                 className="block text-xs font-medium text-[var(--text-secondary)] mb-1"
               >
-                Any Indian City
+                Indian City
               </label>
               <input
                 id="vk-city"
@@ -211,7 +200,7 @@ export function PresetBar({
                   onChangeForm({ ...formState, city: e.target.value })
                 }
                 placeholder="e.g., Delhi, Pune, Patna"
-                className="vk-focusable h-10 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)]"
+                className="vk-focusable h-10 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
               />
             </div>
 
@@ -220,7 +209,7 @@ export function PresetBar({
                 htmlFor="vk-commute"
                 className="block text-xs font-medium text-[var(--text-secondary)] mb-1"
               >
-                Location &amp; Commute Mode (0ms)
+                Primary Commute Mode
               </label>
               <select
                 id="vk-commute"
@@ -234,7 +223,7 @@ export function PresetBar({
                     true
                   )
                 }
-                className="vk-focusable h-10 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)]"
+                className="vk-focusable h-10 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
               >
                 {COMMUTE_LABELS.map((item) => (
                   <option key={item.value} value={item.value}>
@@ -249,7 +238,7 @@ export function PresetBar({
                 htmlFor="vk-cooking"
                 className="block text-xs font-medium text-[var(--text-secondary)] mb-1"
               >
-                Kitchen Fuel &amp; Exhaust (0ms)
+                Kitchen Fuel &amp; Exhaust
               </label>
               <select
                 id="vk-cooking"
@@ -263,7 +252,7 @@ export function PresetBar({
                     true
                   )
                 }
-                className="vk-focusable h-10 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)]"
+                className="vk-focusable h-10 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
               >
                 {COOKING_LABELS.map((item) => (
                   <option key={item.value} value={item.value}>
@@ -283,13 +272,13 @@ export function PresetBar({
                   className={`h-4 w-4 ${isLoading ? "animate-spin" : ""}`}
                   aria-hidden="true"
                 />
-                {isLoading ? "Updating..." : "Apply City"}
+                {isLoading ? "Updating..." : "Apply Profile"}
               </button>
             </div>
 
             <div className="sm:col-span-2 lg:col-span-12 flex flex-wrap items-center gap-x-5 gap-y-2 pt-1">
               <span className="text-xs font-medium text-[var(--text-secondary)]">
-                Who lives here (0ms):
+                Who lives here:
               </span>
 
               <label className="inline-flex items-center gap-2 text-xs font-medium text-[var(--text-primary)] cursor-pointer">

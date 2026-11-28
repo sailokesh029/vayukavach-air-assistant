@@ -21,6 +21,12 @@
   --danger-surface: #fee2e2;
   --danger-border: rgba(220, 38, 38, 0.4);
   --neutral-line: #71717a;
+  --shadow-surface: 0 1px 2px rgba(24, 24, 27, 0.03),
+    0 12px 32px -18px rgba(24, 24, 27, 0.08);
+  --shadow-dome: 0 4px 14px rgba(24, 24, 27, 0.05),
+    0 24px 48px -20px rgba(15, 118, 110, 0.14);
+  --shadow-hover: 0 4px 12px rgba(24, 24, 27, 0.05),
+    0 16px 36px -14px rgba(24, 24, 27, 0.1);
   --scroll-y: 0;
   --tilt-x: 0deg;
   --tilt-y: 0deg;
@@ -48,6 +54,22 @@ body {
 .vk-surface {
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-surface);
+}
+
+.vk-hero-stage {
+  background: linear-gradient(180deg, var(--bg-surface) 0%, var(--bg-canvas) 100%);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.vk-band-muted {
+  background: color-mix(in srgb, var(--bg-muted) 55%, var(--bg-canvas));
+  border-top: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.vk-dome-frame {
+  box-shadow: var(--shadow-dome);
 }
 
 .vk-muted {
@@ -57,12 +79,13 @@ body {
 
 .vk-card-lift {
   transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 200ms ease;
+    border-color 200ms ease, box-shadow 200ms ease;
 }
 
 .vk-card-lift:hover {
   transform: translate3d(0, -2px, 0);
   border-color: var(--border-strong);
+  box-shadow: var(--shadow-hover);
 }
 
 .vk-focusable:focus-visible {

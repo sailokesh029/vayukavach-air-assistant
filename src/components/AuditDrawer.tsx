@@ -18,32 +18,33 @@ export function AuditDrawer({ telemetry, impact, audit }: AuditDrawerProps) {
   return (
     <section
       aria-label="Deterministic Math and Prompt Guardrails Audit"
-      className="vk-surface rounded-2xl overflow-hidden"
+      className="mx-auto max-w-[1360px] px-4 py-6 sm:px-6 lg:px-8"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-5">
-        <button
-          type="button"
-          aria-expanded={open}
-          onClick={() => setOpen((prev) => !prev)}
-          className="vk-focusable inline-flex items-center gap-2 whitespace-nowrap rounded-lg px-1.5 py-1 text-left hover:bg-[var(--bg-muted)]/60"
-        >
-          <ShieldCheck
-            className="h-4 w-4 text-[var(--accent-primary)]"
-            aria-hidden="true"
-          />
-          <span className="text-sm font-semibold text-[var(--text-primary)]">
-            6. Math &amp; Guardrails
+      <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/75 overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-5">
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={() => setOpen((prev) => !prev)}
+            className="vk-focusable inline-flex items-center gap-2 whitespace-nowrap rounded-lg px-1.5 py-1 text-left hover:bg-[var(--bg-muted)]/60"
+          >
+            <ShieldCheck
+              className="h-4 w-4 text-[var(--accent-primary)]"
+              aria-hidden="true"
+            />
+            <span className="text-sm font-semibold text-[var(--text-primary)]">
+              Math &amp; Guardrails
+            </span>
+            {open ? (
+              <ChevronUp className="h-4 w-4 text-[var(--text-secondary)]" />
+            ) : (
+              <ChevronDown className="h-4 w-4 text-[var(--text-secondary)]" />
+            )}
+          </button>
+          <span className="text-xs text-[var(--text-secondary)] tabular-nums">
+            {audit.mode} ({audit.model}, {audit.latencyMs} ms)
           </span>
-          {open ? (
-            <ChevronUp className="h-4 w-4 text-[var(--text-secondary)]" />
-          ) : (
-            <ChevronDown className="h-4 w-4 text-[var(--text-secondary)]" />
-          )}
-        </button>
-        <span className="text-xs text-[var(--text-secondary)] tabular-nums">
-          Expand to audit equations and AI rules ({audit.mode}, {audit.latencyMs} ms)
-        </span>
-      </div>
+        </div>
 
       {open && (
         <div className="border-t border-[var(--border-subtle)] px-4 py-4 sm:px-5 space-y-5 bg-[var(--bg-canvas)]">
@@ -157,6 +158,7 @@ export function AuditDrawer({ telemetry, impact, audit }: AuditDrawerProps) {
           </div>
         </div>
       )}
+      </div>
     </section>
   );
 }

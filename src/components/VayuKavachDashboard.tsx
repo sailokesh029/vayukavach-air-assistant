@@ -371,8 +371,8 @@ export function VayuKavachDashboard({
   return (
     <ScrollParallaxProvider>
       <div className="min-h-dvh w-full">
-        {/* Clean Editorial Masthead */}
-        <header className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+        {/* Frosted Sticky Masthead */}
+        <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/92 backdrop-blur-md">
           <div className="mx-auto flex max-w-[1360px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
             <div className="flex items-center gap-3">
               <div
@@ -425,17 +425,8 @@ export function VayuKavachDashboard({
           </div>
         </header>
 
-        <main className="mx-auto max-w-[1360px] px-4 py-5 sm:px-6 lg:px-8 space-y-7">
-          {/* Hero: Plain-English Value Proposition + Live Interactive 3D Dome */}
-          <AtmosphericHero3D
-            telemetry={data.telemetry}
-            impact={liveImpact}
-            request={submittedRequest}
-            activeLevers={activeLevers}
-            isAiRefining={isAiRefining}
-          />
-
-          {/* Step 1: City & Home Routine Controls */}
+        <main className="w-full">
+          {/* Command Bar right at the top cleanly */}
           <PresetBar
             activePresetId={activePresetId}
             formState={formState}
@@ -450,58 +441,71 @@ export function VayuKavachDashboard({
           />
 
           {errorMsg && (
-            <div
-              role="alert"
-              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--danger-border)] bg-[var(--danger-surface)] px-4 py-3 text-sm font-medium text-[var(--danger-text)]"
-            >
-              <span>{errorMsg}</span>
-              <button
-                type="button"
-                onClick={() => handleSubmitPlan(submittedRequest)}
-                className="vk-btn vk-focusable rounded-lg border border-[var(--danger-border)] bg-[var(--bg-surface)] px-3 py-1 text-xs font-semibold text-[var(--danger-text)]"
+            <div className="mx-auto max-w-[1360px] px-4 pt-4 sm:px-6 lg:px-8">
+              <div
+                role="alert"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--danger-border)] bg-[var(--danger-surface)] px-4 py-3 text-sm font-medium text-[var(--danger-text)]"
               >
-                Retry Live AI
-              </button>
+                <span>{errorMsg}</span>
+                <button
+                  type="button"
+                  onClick={() => handleSubmitPlan(submittedRequest)}
+                  className="vk-btn vk-focusable rounded-lg border border-[var(--danger-border)] bg-[var(--bg-surface)] px-3 py-1 text-xs font-semibold text-[var(--danger-text)]"
+                >
+                  Retry Live AI
+                </button>
+              </div>
             </div>
           )}
 
-          {/* Step 2: Outdoor Air Breakdown */}
+          {/* Full-Bleed Architectural Hero Stage */}
+          <AtmosphericHero3D
+            telemetry={data.telemetry}
+            impact={liveImpact}
+            request={submittedRequest}
+            activeLevers={activeLevers}
+            isAiRefining={isAiRefining}
+          />
+
+          {/* 1. Unified Telemetry Instrument Ledger */}
           <TelemetryStrip telemetry={data.telemetry} />
 
-          {/* Step 3: Interactive Exposure Curve & 0ms Habit Simulator */}
+          {/* 2. Tonal Band: Interactive Exposure Curve & 0ms Habit Simulator */}
           <section
-            aria-label="Step 3: Exposure Curve and Interactive Habit Simulator"
-            className="space-y-3"
+            aria-label="Step 2: Exposure Curve and Interactive Habit Simulator"
+            className="vk-band-muted py-10 sm:py-12"
           >
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="text-base font-bold text-[var(--text-primary)]">
-                3. Hour-by-Hour Smog Curve &amp; Habit Simulator
-              </h2>
-              <span className="text-xs text-[var(--text-secondary)]">
-                See peak hazard hours vs. the cleanest 2-hour window, and toggle habits live
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-              <div className="lg:col-span-7 min-w-0">
-                <HourlyChart
-                  data={hourlySeries}
-                  safeWindow={data.telemetry.safeWindow}
-                />
+            <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-8 space-y-4">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 className="text-lg font-bold tracking-tight text-[var(--text-primary)]">
+                  When Air Is Safest &amp; Habit Simulator
+                </h2>
+                <span className="text-xs text-[var(--text-secondary)]">
+                  Toggle daily habits on the right to see your exposure drop live
+                </span>
               </div>
-              <div className="lg:col-span-5 min-w-0">
-                <WhatIfSimulator
-                  hasPurifier={submittedRequest.hasPurifier}
-                  commuteMode={submittedRequest.commuteMode}
-                  activeLevers={activeLevers}
-                  impact={liveImpact}
-                  onToggleLever={handleToggleLever}
-                />
+
+              <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+                <div className="lg:col-span-7 min-w-0">
+                  <HourlyChart
+                    data={hourlySeries}
+                    safeWindow={data.telemetry.safeWindow}
+                  />
+                </div>
+                <div className="lg:col-span-5 min-w-0">
+                  <WhatIfSimulator
+                    hasPurifier={submittedRequest.hasPurifier}
+                    commuteMode={submittedRequest.commuteMode}
+                    activeLevers={activeLevers}
+                    impact={liveImpact}
+                    onToggleLever={handleToggleLever}
+                  />
+                </div>
               </div>
             </div>
           </section>
 
-          {/* Step 4: Daily Family & Room Action Plan */}
+          {/* 3. Asymmetric 4/8 Action Plan Workspace */}
           <ActionChecklist
             key={`${data.telemetry.resolvedName}-${data.telemetry.fetchedAtIso}-${data.audit.mode}`}
             plan={data.plan}
@@ -510,14 +514,14 @@ export function VayuKavachDashboard({
             isAiRefining={isAiRefining}
           />
 
-          {/* Step 5: Contextual Follow-Up Assistant */}
+          {/* Contextual Follow-Up Assistant Band */}
           <FollowUpCard
             key={`followup-${data.telemetry.resolvedName}-${data.telemetry.fetchedAtIso}`}
             formState={submittedRequest}
             resolvedCity={data.telemetry.resolvedName}
           />
 
-          {/* Step 6: Transparency & Science Audit */}
+          {/* Transparent Audit Drawer Footer */}
           <AuditDrawer
             telemetry={data.telemetry}
             impact={liveImpact}

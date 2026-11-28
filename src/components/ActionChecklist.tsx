@@ -53,17 +53,17 @@ export function ActionChecklist({
 
   return (
     <section
-      aria-label="Step 4: Personalized Household Action Plan"
-      className="space-y-3"
+      aria-label="Step 3: Personalized Household Action Plan"
+      className="mx-auto max-w-[1360px] px-4 py-10 sm:px-6 lg:px-8 space-y-6"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
-          <h2 className="text-base font-bold text-[var(--text-primary)]">
-            4. Your Family&apos;s Daily Action Plan
+          <h2 className="text-lg font-bold tracking-tight text-[var(--text-primary)]">
+            Your Family&apos;s Action Plan
           </h2>
           <p className="text-xs text-[var(--text-secondary)]">
             {hasPurifier
-              ? "Purifier-assisted schedule and indoor air timing"
+              ? "Purifier-assisted schedule & indoor air timing"
               : "Zero-equipment Indian home protocol (no air purifier needed)"}
           </p>
         </div>
@@ -78,209 +78,231 @@ export function ActionChecklist({
         </span>
       </div>
 
-      {/* Unified Tabbed Workspace (replaces 7 separate stacked boxes) */}
-      <div className="vk-surface rounded-2xl p-4 sm:p-6 space-y-5">
-        {/* Verdict & Inversion Callout */}
-        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-4">
-          <p className="text-sm sm:text-base font-semibold text-[var(--text-primary)] leading-snug">
-            {plan.headlineVerdict}
-          </p>
-          <p className="mt-1.5 text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
-            {plan.inversionWarning}
-          </p>
-        </div>
-
-        {/* Clean 3-Tab Switcher */}
-        <div
-          role="tablist"
-          aria-label="Action plan views"
-          className="flex flex-wrap gap-2 border-b border-[var(--border-subtle)] pb-3"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "routine"}
-            onClick={() => setActiveTab("routine")}
-            className={`vk-btn vk-focusable inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold whitespace-nowrap ${
-              activeTab === "routine"
-                ? "bg-[var(--accent-primary)] text-[var(--text-on-accent)]"
-                : "bg-[var(--bg-muted)] text-[var(--text-primary)] hover:opacity-90"
-            }`}
-          >
-            <CheckSquare className="h-3.5 w-3.5" aria-hidden="true" />
-            Daily Routine ({doneCount}/{total})
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "family"}
-            onClick={() => setActiveTab("family")}
-            className={`vk-btn vk-focusable inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold whitespace-nowrap ${
-              activeTab === "family"
-                ? "bg-[var(--accent-primary)] text-[var(--text-on-accent)]"
-                : "bg-[var(--bg-muted)] text-[var(--text-primary)] hover:opacity-90"
-            }`}
-          >
-            <Users className="h-3.5 w-3.5" aria-hidden="true" />
-            Family Risk Guide ({plan.familyDirectives.length})
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "rooms"}
-            onClick={() => setActiveTab("rooms")}
-            className={`vk-btn vk-focusable inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold whitespace-nowrap ${
-              activeTab === "rooms"
-                ? "bg-[var(--accent-primary)] text-[var(--text-on-accent)]"
-                : "bg-[var(--bg-muted)] text-[var(--text-primary)] hover:opacity-90"
-            }`}
-          >
-            <Home className="h-3.5 w-3.5" aria-hidden="true" />
-            Room-by-Room Hacks ({plan.roomHacks.length})
-          </button>
-        </div>
-
-        {/* Tab Panel 1: Tappable Daily Routine */}
-        {activeTab === "routine" && (
-          <div role="tabpanel" className="space-y-3 vk-enter">
-            <div
-              role="progressbar"
-              aria-label="Daily checklist completion"
-              aria-valuenow={doneCount}
-              aria-valuemin={0}
-              aria-valuemax={total}
-              className="h-1.5 w-full rounded-full bg-[var(--bg-muted)] overflow-hidden"
-            >
-              <div
-                className="h-full rounded-full bg-[var(--accent-primary)] transition-transform duration-200 origin-left"
-                style={{
-                  transform: `scaleX(${total > 0 ? doneCount / total : 0})`,
-                }}
-              />
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-              {plan.routineBlocks.map((block, idx) => {
-                const checked = completedIndices.includes(idx);
-                const tagStyle = TAG_STYLES[block.tag];
-                return (
-                  <label
-                    key={`${block.timeWindow}-${idx}`}
-                    className={`vk-btn flex items-start gap-3 rounded-xl border p-3.5 cursor-pointer ${
-                      checked
-                        ? "border-[var(--accent-primary)] bg-[var(--accent-surface)]/25 opacity-80"
-                        : "border-[var(--border-subtle)] bg-[var(--bg-canvas)]"
-                    }`}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() => toggleItem(idx)}
-                      className="vk-focusable mt-1 h-4 w-4 shrink-0 rounded accent-[var(--accent-primary)]"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-mono text-xs font-semibold text-[var(--text-primary)] tabular-nums">
-                          {block.timeWindow}
-                        </span>
-                        <span
-                          className="rounded-md px-2 py-0.5 text-[11px] font-semibold"
-                          style={{
-                            backgroundColor: tagStyle.bg,
-                            color: tagStyle.fg,
-                          }}
-                        >
-                          {tagStyle.label}
-                        </span>
-                      </div>
-                      <p
-                        className={`mt-1 text-sm font-semibold text-[var(--text-primary)] ${
-                          checked ? "line-through" : ""
-                        }`}
-                      >
-                        {block.title}
-                      </p>
-                      <p className="mt-1 text-xs text-[var(--text-secondary)] leading-relaxed">
-                        {block.action}
-                      </p>
-                    </div>
-                  </label>
-                );
-              })}
-            </div>
+      {/* Asymmetric 4/8 Editorial Split Workspace (No Giant Outer Wrapper Box) */}
+      <div className="grid grid-cols-1 gap-7 lg:grid-cols-12 lg:items-start">
+        {/* Left 4 Columns: Verdict Statement, View Switcher & Eco Swap */}
+        <div className="lg:col-span-4 space-y-5 min-w-0">
+          <div className="border-l-2 border-[var(--accent-primary)] pl-4 space-y-2">
+            <p className="text-base font-semibold text-[var(--text-primary)] leading-snug">
+              {plan.headlineVerdict}
+            </p>
+            <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+              {plan.inversionWarning}
+            </p>
           </div>
-        )}
 
-        {/* Tab Panel 2: Family Member Directives + Eco Swap */}
-        {activeTab === "family" && (
-          <div role="tabpanel" className="space-y-4 vk-enter">
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+          <div
+            role="tablist"
+            aria-label="Action plan views"
+            className="flex flex-wrap lg:flex-col gap-1.5"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "routine"}
+              onClick={() => setActiveTab("routine")}
+              className={`vk-btn vk-focusable inline-flex items-center justify-between gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold whitespace-nowrap ${
+                activeTab === "routine"
+                  ? "bg-[var(--text-primary)] text-[var(--bg-surface)]"
+                  : "bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)]"
+              }`}
+            >
+              <span className="inline-flex items-center gap-2">
+                <CheckSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                Daily Routine
+              </span>
+              <span className="font-mono tabular-nums">
+                {doneCount}/{total}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "family"}
+              onClick={() => setActiveTab("family")}
+              className={`vk-btn vk-focusable inline-flex items-center justify-between gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold whitespace-nowrap ${
+                activeTab === "family"
+                  ? "bg-[var(--text-primary)] text-[var(--bg-surface)]"
+                  : "bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)]"
+              }`}
+            >
+              <span className="inline-flex items-center gap-2">
+                <Users className="h-3.5 w-3.5" aria-hidden="true" />
+                Family Risk Guide
+              </span>
+              <span className="font-mono tabular-nums">
+                {plan.familyDirectives.length}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "rooms"}
+              onClick={() => setActiveTab("rooms")}
+              className={`vk-btn vk-focusable inline-flex items-center justify-between gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold whitespace-nowrap ${
+                activeTab === "rooms"
+                  ? "bg-[var(--text-primary)] text-[var(--bg-surface)]"
+                  : "bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)]"
+              }`}
+            >
+              <span className="inline-flex items-center gap-2">
+                <Home className="h-3.5 w-3.5" aria-hidden="true" />
+                Room-by-Room Hacks
+              </span>
+              <span className="font-mono tabular-nums">
+                {plan.roomHacks.length}
+              </span>
+            </button>
+          </div>
+
+          <div className="vk-surface rounded-2xl p-4 space-y-1.5">
+            <div className="flex items-center gap-2">
+              <Leaf className="h-4 w-4 text-[var(--accent-primary)] shrink-0" aria-hidden="true" />
+              <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+                {plan.sustainableSwap.title}
+              </h3>
+            </div>
+            <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+              {plan.sustainableSwap.detail}
+            </p>
+            <p className="pt-1 font-mono text-xs font-semibold text-[var(--accent-primary)] tabular-nums">
+              {plan.sustainableSwap.co2eNote}
+            </p>
+          </div>
+        </div>
+
+        {/* Right 8 Columns: Clean Hairline Schedule / Risk / Room Surface */}
+        <div className="lg:col-span-8 min-w-0">
+          {activeTab === "routine" && (
+            <div role="tabpanel" className="vk-surface rounded-2xl overflow-hidden vk-enter">
+              <div
+                role="progressbar"
+                aria-label="Daily checklist completion"
+                aria-valuenow={doneCount}
+                aria-valuemin={0}
+                aria-valuemax={total}
+                className="h-1 w-full bg-[var(--bg-muted)] overflow-hidden"
+              >
+                <div
+                  className="h-full bg-[var(--accent-primary)] transition-transform duration-200 origin-left"
+                  style={{
+                    transform: `scaleX(${total > 0 ? doneCount / total : 0})`,
+                  }}
+                />
+              </div>
+
+              <div className="divide-y divide-[var(--border-subtle)]">
+                {plan.routineBlocks.map((block, idx) => {
+                  const checked = completedIndices.includes(idx);
+                  const tagStyle = TAG_STYLES[block.tag];
+                  return (
+                    <label
+                      key={`${block.timeWindow}-${idx}`}
+                      className={`vk-btn flex items-start gap-4 p-4 sm:p-5 cursor-pointer transition-colors ${
+                        checked
+                          ? "bg-[var(--accent-surface)]/20 opacity-75"
+                          : "hover:bg-[var(--bg-canvas)]/70"
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleItem(idx)}
+                        className="vk-focusable mt-1 h-4 w-4 shrink-0 rounded accent-[var(--accent-primary)]"
+                      />
+                      <div className="min-w-0 flex-1 grid grid-cols-1 sm:grid-cols-12 gap-2 sm:gap-4 items-start">
+                        <div className="sm:col-span-4 space-y-1">
+                          <span className="block font-mono text-xs font-semibold text-[var(--text-primary)] tabular-nums">
+                            {block.timeWindow}
+                          </span>
+                          <span
+                            className="inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+                            style={{
+                              backgroundColor: tagStyle.bg,
+                              color: tagStyle.fg,
+                            }}
+                          >
+                            {tagStyle.label}
+                          </span>
+                        </div>
+                        <div className="sm:col-span-8">
+                          <p
+                            className={`text-sm font-semibold text-[var(--text-primary)] ${
+                              checked ? "line-through" : ""
+                            }`}
+                          >
+                            {block.title}
+                          </p>
+                          <p className="mt-1 text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+                            {block.action}
+                          </p>
+                        </div>
+                      </div>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {activeTab === "family" && (
+            <div
+              role="tabpanel"
+              className="vk-surface rounded-2xl divide-y divide-[var(--border-subtle)] overflow-hidden vk-enter"
+            >
               {plan.familyDirectives.map((item, idx) => {
                 const risk = RISK_STYLES[item.riskLevel];
                 return (
                   <div
                     key={`${item.member}-${idx}`}
-                    className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5"
+                    className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-semibold text-[var(--text-primary)]">
+                    <div className="sm:w-56 shrink-0 space-y-1.5">
+                      <h3 className="text-sm font-semibold text-[var(--text-primary)]">
                         {item.member}
-                      </span>
+                      </h3>
                       <span
-                        className="rounded-md px-2 py-0.5 text-[11px] font-semibold"
+                        className="inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
                         style={{ backgroundColor: risk.bg, color: risk.fg }}
                       >
                         {risk.label}
                       </span>
                     </div>
-                    <p className="mt-2 text-xs text-[var(--text-secondary)] leading-relaxed">
+                    <p className="flex-1 text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
                       {item.directive}
                     </p>
                   </div>
                 );
               })}
             </div>
+          )}
 
-            <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--accent-surface)]/25 p-4">
-              <div className="flex items-center gap-2 mb-1">
-                <Leaf className="h-4 w-4 text-[var(--accent-primary)]" aria-hidden="true" />
-                <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-                  Eco Swap: {plan.sustainableSwap.title}
-                </h3>
-              </div>
-              <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                {plan.sustainableSwap.detail}
-              </p>
-              <p className="mt-1.5 font-mono text-xs font-semibold text-[var(--accent-primary)] tabular-nums">
-                {plan.sustainableSwap.co2eNote}
-              </p>
+          {activeTab === "rooms" && (
+            <div
+              role="tabpanel"
+              className="vk-surface rounded-2xl grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:gap-px bg-[var(--border-subtle)] overflow-hidden vk-enter"
+            >
+              {plan.roomHacks.map((hack, idx) => (
+                <div
+                  key={`${hack.room}-${idx}`}
+                  className="bg-[var(--bg-surface)] p-5 sm:p-6"
+                >
+                  <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+                    {hack.room}
+                  </h3>
+                  <p className="mt-2 text-xs sm:text-sm text-[var(--text-primary)] leading-relaxed">
+                    {hack.protocol}
+                  </p>
+                  <p className="mt-2.5 text-xs text-[var(--text-secondary)] leading-relaxed">
+                    Why: {hack.whyItWorks}
+                  </p>
+                </div>
+              ))}
             </div>
-          </div>
-        )}
-
-        {/* Tab Panel 3: Room-by-Room Indian Household Hacks */}
-        {activeTab === "rooms" && (
-          <div role="tabpanel" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 vk-enter">
-            {plan.roomHacks.map((hack, idx) => (
-              <div
-                key={`${hack.room}-${idx}`}
-                className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5"
-              >
-                <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-                  {hack.room}
-                </h3>
-                <p className="mt-1.5 text-xs text-[var(--text-primary)] leading-relaxed">
-                  {hack.protocol}
-                </p>
-                <p className="mt-2 text-xs text-[var(--text-secondary)] leading-relaxed">
-                  Why: {hack.whyItWorks}
-                </p>
-              </div>
-            ))}
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </section>
   );
