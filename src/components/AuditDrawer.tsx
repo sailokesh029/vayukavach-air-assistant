@@ -47,7 +47,7 @@ export function AuditDrawer({ telemetry, impact, audit }: AuditDrawerProps) {
         </div>
 
       {open && (
-        <div className="border-t border-[var(--border-subtle)] px-4 py-4 sm:px-5 space-y-5 bg-[var(--bg-canvas)]">
+        <div className="border-t border-[var(--border-subtle)] px-4 py-4 sm:px-5 space-y-5 bg-[var(--bg-canvas)] vk-drawer-reveal">
           {/* 1. CPCB Sub-Index Table */}
           <div>
             <h3 className="text-xs font-semibold text-[var(--text-primary)] mb-2">

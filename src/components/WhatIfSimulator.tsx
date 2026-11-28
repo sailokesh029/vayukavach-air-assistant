@@ -8,6 +8,7 @@ import {
   type ImpactSummary,
   type LeverKey,
 } from "@/lib/impactModel";
+import { AnimatedNumber, SpotlightContainer } from "./MotionPrimitives";
 
 interface WhatIfSimulatorProps {
   hasPurifier: boolean;
@@ -52,10 +53,13 @@ export function WhatIfSimulator({
               <span>Daily Dose</span>
             </div>
             <p className="mt-1 font-mono text-lg font-bold text-[var(--text-primary)] tabular-nums">
-              {impact.protectedDailyInhaledUg} µg
+              <AnimatedNumber value={impact.protectedDailyInhaledUg} /> µg
             </p>
             <p className="text-[11px] text-[var(--accent-primary)] tabular-nums">
-              <span className="font-mono">-{impact.dailyDoseSavedUg}</span> µg saved
+              <span className="font-mono">
+                -<AnimatedNumber value={impact.dailyDoseSavedUg} />
+              </span>{" "}
+              µg saved
             </p>
           </div>
 
@@ -65,10 +69,13 @@ export function WhatIfSimulator({
               <span>Cig Eq Cut</span>
             </div>
             <p className="mt-1 font-mono text-lg font-bold text-[var(--text-primary)] tabular-nums">
-              {impact.cigarettesSavedPerDay}/day
+              <AnimatedNumber value={impact.cigarettesSavedPerDay} decimals={1} />/day
             </p>
             <p className="text-[11px] text-[var(--text-secondary)] tabular-nums">
-              from <span className="font-mono">{impact.baselineCigarettesPerDay}</span>
+              from{" "}
+              <span className="font-mono">
+                <AnimatedNumber value={impact.baselineCigarettesPerDay} decimals={1} />
+              </span>
             </p>
           </div>
 
@@ -78,7 +85,7 @@ export function WhatIfSimulator({
               <span>CO2e Saved</span>
             </div>
             <p className="mt-1 font-mono text-lg font-bold text-[var(--accent-primary)] tabular-nums">
-              {impact.weeklyCo2eSavedKg} kg
+              <AnimatedNumber value={impact.weeklyCo2eSavedKg} decimals={1} /> kg
             </p>
             <p className="text-[11px] text-[var(--text-secondary)]">per week</p>
           </div>
@@ -91,8 +98,11 @@ export function WhatIfSimulator({
               Daily Lung Dose Cut
             </span>
             <span className="font-semibold text-[var(--accent-primary)] tabular-nums">
-              <span className="font-mono">{impact.doseReductionPct}%</span> reduction (
-              {impact.baselineDailyInhaledUg} to {impact.protectedDailyInhaledUg} µg)
+              <span className="font-mono">
+                <AnimatedNumber value={impact.doseReductionPct} />%
+              </span>{" "}
+              reduction ({impact.baselineDailyInhaledUg} to{" "}
+              {impact.protectedDailyInhaledUg} µg)
             </span>
           </div>
           <div
@@ -113,7 +123,7 @@ export function WhatIfSimulator({
         </div>
 
         {/* Sleek Hairline List of 4 Interactive Habits */}
-        <div className="divide-y divide-[var(--border-subtle)] rounded-xl bg-[var(--bg-canvas)]/70 overflow-hidden">
+        <SpotlightContainer className="divide-y divide-[var(--border-subtle)] rounded-xl bg-[var(--bg-canvas)]/70 overflow-hidden">
           {levers.map((lever) => {
             const checked = activeLevers[lever.key];
             return (
@@ -142,7 +152,7 @@ export function WhatIfSimulator({
               </label>
             );
           })}
-        </div>
+        </SpotlightContainer>
       </div>
     </div>
   );

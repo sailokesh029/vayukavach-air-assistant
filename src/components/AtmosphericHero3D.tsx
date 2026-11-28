@@ -9,6 +9,7 @@ import {
   type ImpactSummary,
 } from "@/lib/impactModel";
 import { AtmosphericDome3D } from "./AtmosphericDome3D";
+import { AnimatedNumber } from "./MotionPrimitives";
 
 interface AtmosphericHero3DProps {
   telemetry: CityTelemetry;
@@ -38,9 +39,13 @@ export function AtmosphericHero3D({
   return (
     <section
       aria-label="VayuKavach Atmospheric Hero and Live 3D Smog Dome"
-      className="vk-hero-stage vk-enter"
+      className="vk-hero-stage relative overflow-hidden vk-enter"
     >
-      <div className="mx-auto max-w-[1360px] px-4 py-7 sm:px-6 sm:py-10 lg:px-8">
+      <div
+        aria-hidden="true"
+        className="vk-dot-grid pointer-events-none absolute inset-0 opacity-75"
+      />
+      <div className="relative z-10 mx-auto max-w-[1360px] px-4 py-7 sm:px-6 sm:py-10 lg:px-8">
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-center">
           {/* Left 5 Columns: Open Editorial Stage (Zero Outer Card Box) */}
           <div className="lg:col-span-5 flex flex-col gap-6 min-w-0">
@@ -124,7 +129,7 @@ export function AtmosphericHero3D({
                     className="font-mono text-3xl font-bold tabular-nums leading-none"
                     style={{ color: cpcb.colorHex }}
                   >
-                    {cpcb.naqi}
+                    <AnimatedNumber value={cpcb.naqi} />
                   </span>
                   <span className="mt-1 text-[11px] font-medium text-[var(--text-secondary)]">
                     CPCB NAQI
@@ -156,8 +161,14 @@ export function AtmosphericHero3D({
               <div className="sm:px-4">
                 <p className="text-xs text-[var(--text-secondary)]">Lung Dose Cut</p>
                 <p className="mt-1 text-base font-bold text-[var(--text-primary)] tabular-nums whitespace-nowrap">
-                  <span className="font-mono">-{impact.doseReductionPct}%</span>{" "}
-                  (<span className="font-mono">{impact.cigarettesSavedPerDay}</span> cig)
+                  <span className="font-mono">
+                    -<AnimatedNumber value={impact.doseReductionPct} />%
+                  </span>{" "}
+                  (
+                  <span className="font-mono">
+                    <AnimatedNumber value={impact.cigarettesSavedPerDay} decimals={1} />
+                  </span>{" "}
+                  cig)
                 </p>
               </div>
               <div className="sm:pl-4">
@@ -166,7 +177,10 @@ export function AtmosphericHero3D({
                   className="mt-1 text-base font-bold tabular-nums whitespace-nowrap"
                   style={{ color: zone.zoneColorHex }}
                 >
-                  <span className="font-mono">{zone.zoneNaqi}</span> (
+                  <span className="font-mono">
+                    <AnimatedNumber value={zone.zoneNaqi} />
+                  </span>{" "}
+                  (
                   <span className="text-[var(--text-primary)] font-semibold">
                     {zone.shortModeLabel}
                   </span>
@@ -177,20 +191,22 @@ export function AtmosphericHero3D({
           </div>
 
           {/* Right 7 Columns: Interactive 3D Geodesic Protective Air Dome Exhibit */}
-          <div className="lg:col-span-7 min-w-0 vk-dome-frame rounded-2xl">
-            <AtmosphericDome3D
-              city={telemetry.resolvedName}
-              naqi={cpcb.naqi}
-              pm25={current.pm25}
-              windSpeedKmh={inversion.windSpeedKmh}
-              inversionRisk={inversion.riskLevel}
-              protectedDoseUg={impact.protectedDailyInhaledUg}
-              baselineDoseUg={impact.baselineDailyInhaledUg}
-              colorHex={cpcb.colorHex}
-              request={request}
-              activeLevers={activeLevers}
-              zone={zone}
-            />
+          <div className="lg:col-span-7 min-w-0 vk-dome-frame vk-beam-shell">
+            <div className="relative z-10">
+              <AtmosphericDome3D
+                city={telemetry.resolvedName}
+                naqi={cpcb.naqi}
+                pm25={current.pm25}
+                windSpeedKmh={inversion.windSpeedKmh}
+                inversionRisk={inversion.riskLevel}
+                protectedDoseUg={impact.protectedDailyInhaledUg}
+                baselineDoseUg={impact.baselineDailyInhaledUg}
+                colorHex={cpcb.colorHex}
+                request={request}
+                activeLevers={activeLevers}
+                zone={zone}
+              />
+            </div>
           </div>
         </div>
       </div>

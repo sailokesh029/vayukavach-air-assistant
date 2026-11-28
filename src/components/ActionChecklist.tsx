@@ -4,6 +4,7 @@ import { useState } from "react";
 import { CheckSquare, Home, Leaf, Sparkles, Users } from "lucide-react";
 import type { GeminiPlan } from "@/lib/schemas";
 import type { GeminiAuditMetadata } from "@/lib/gemini";
+import { AiSyncStepper, SpotlightContainer } from "./MotionPrimitives";
 
 interface ActionChecklistProps {
   plan: GeminiPlan;
@@ -68,14 +69,16 @@ export function ActionChecklist({
           </p>
         </div>
 
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1 text-xs font-medium text-[var(--text-secondary)]">
-          <Sparkles className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
-          {isAiRefining
-            ? "Personalizing with Gemini AI..."
-            : auditMode === "gemini-live"
+        {isAiRefining ? (
+          <AiSyncStepper />
+        ) : (
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1 text-xs font-medium text-[var(--text-secondary)]">
+            <Sparkles className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
+            {auditMode === "gemini-live"
               ? "Tailored by Gemini AI"
               : "Instant Rule-Engine Plan"}
-        </span>
+          </span>
+        )}
       </div>
 
       {/* Asymmetric 4/8 Editorial Split Workspace (No Giant Outer Wrapper Box) */}
@@ -174,9 +177,9 @@ export function ActionChecklist({
         </div>
 
         {/* Right 8 Columns: Clean Hairline Schedule / Risk / Room Surface */}
-        <div className="lg:col-span-8 min-w-0">
+        <SpotlightContainer className="lg:col-span-8 min-w-0 rounded-2xl">
           {activeTab === "routine" && (
-            <div role="tabpanel" className="vk-surface rounded-2xl overflow-hidden vk-enter">
+            <div role="tabpanel" className="vk-surface rounded-2xl overflow-hidden vk-drawer-reveal">
               <div
                 role="progressbar"
                 aria-label="Daily checklist completion"
@@ -250,7 +253,7 @@ export function ActionChecklist({
           {activeTab === "family" && (
             <div
               role="tabpanel"
-              className="vk-surface rounded-2xl divide-y divide-[var(--border-subtle)] overflow-hidden vk-enter"
+              className="vk-surface rounded-2xl divide-y divide-[var(--border-subtle)] overflow-hidden vk-drawer-reveal"
             >
               {plan.familyDirectives.map((item, idx) => {
                 const risk = RISK_STYLES[item.riskLevel];
@@ -282,7 +285,7 @@ export function ActionChecklist({
           {activeTab === "rooms" && (
             <div
               role="tabpanel"
-              className="vk-surface rounded-2xl grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:gap-px bg-[var(--border-subtle)] overflow-hidden vk-enter"
+              className="vk-surface rounded-2xl grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:gap-px bg-[var(--border-subtle)] overflow-hidden vk-drawer-reveal"
             >
               {plan.roomHacks.map((hack, idx) => (
                 <div
@@ -302,7 +305,7 @@ export function ActionChecklist({
               ))}
             </div>
           )}
-        </div>
+        </SpotlightContainer>
       </div>
     </section>
   );

@@ -178,7 +178,7 @@ export function PresetBar({
               e.preventDefault();
               onSubmitPlan(formState);
             }}
-            className="mt-3 pt-3 pb-1 border-t border-[var(--border-subtle)] grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-12 lg:items-end vk-enter"
+            className="mt-3 pt-3 pb-1 border-t border-[var(--border-subtle)] grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-12 lg:items-end vk-drawer-reveal"
           >
             <div className="lg:col-span-3">
               <label

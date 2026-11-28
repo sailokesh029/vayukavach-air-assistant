@@ -27,6 +27,9 @@
     0 24px 48px -20px rgba(15, 118, 110, 0.14);
   --shadow-hover: 0 4px 12px rgba(24, 24, 27, 0.05),
     0 16px 36px -14px rgba(24, 24, 27, 0.1);
+  --dot-pattern-ink: rgba(24, 24, 27, 0.08);
+  --spot-highlight: rgba(15, 118, 110, 0.065);
+  --beam-highlight: rgba(15, 118, 110, 0.42);
   --scroll-y: 0;
   --tilt-x: 0deg;
   --tilt-y: 0deg;
@@ -204,12 +207,89 @@ body {
   animation: vkLogoDraw 850ms cubic-bezier(0.22, 1, 0.36, 1) 140ms both;
 }
 
+.vk-dot-grid {
+  background-image: radial-gradient(var(--dot-pattern-ink) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+.vk-spotlight {
+  position: relative;
+}
+
+.vk-spotlight::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  opacity: 0;
+  background: radial-gradient(
+    280px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+    var(--spot-highlight),
+    transparent 72%
+  );
+  transition: opacity 220ms ease;
+}
+
+.vk-spotlight:hover::after {
+  opacity: 1;
+}
+
+@keyframes vkBeamRotate {
+  from {
+    transform: translate3d(-50%, -50%, 0) rotate(0deg);
+  }
+  to {
+    transform: translate3d(-50%, -50%, 0) rotate(360deg);
+  }
+}
+
+.vk-beam-shell {
+  position: relative;
+  padding: 1.5px;
+  border-radius: 1.05rem;
+  overflow: hidden;
+}
+
+.vk-beam-shell::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 200%;
+  aspect-ratio: 1;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    var(--beam-highlight) 38deg,
+    transparent 88deg
+  );
+  animation: vkBeamRotate 6s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes vkDrawerOpen {
+  from {
+    opacity: 0.94;
+    transform: translate3d(0, -6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.vk-drawer-reveal {
+  animation: vkDrawerOpen 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .vk-card-lift,
   .vk-btn,
   .vk-3d-stage,
   .vk-3d-plane-mid,
-  .vk-gauge-arc {
+  .vk-gauge-arc,
+  .vk-spotlight::after {
     transition: none;
   }
 
@@ -217,8 +297,14 @@ body {
   .vk-haze-drift,
   .vk-enter,
   .vk-logo-stream,
-  .vk-logo-stream-delay {
+  .vk-logo-stream-delay,
+  .vk-beam-shell::before,
+  .vk-drawer-reveal {
     animation: none;
+  }
+
+  .vk-spotlight:hover::after {
+    opacity: 0;
   }
 
   .vk-card-lift:hover,

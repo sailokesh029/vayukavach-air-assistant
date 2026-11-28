@@ -3,6 +3,7 @@
 import { Activity, Gauge, ShieldCheck, TrendingDown, Wind } from "lucide-react";
 import type { PollutantKey } from "@/lib/cpcb";
 import type { CityTelemetry } from "@/lib/telemetry";
+import { AnimatedNumber, SpotlightContainer } from "./MotionPrimitives";
 
 interface TelemetryStripProps {
   telemetry: CityTelemetry;
@@ -51,22 +52,23 @@ export function TelemetryStrip({ telemetry }: TelemetryStripProps) {
       </div>
 
       {/* Unified Precision Instrument Ledger (1 clean divided bar instead of 4 separate boxes) */}
-      <div className="vk-surface rounded-2xl grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)] overflow-hidden">
-        {/* 1. PM2.5 vs 60 µg/m³ Limit */}
-        <div className="p-5 sm:p-6">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-[var(--text-secondary)]">
-              PM2.5 vs 60 µg/m³ Limit
-            </span>
-            <Gauge className="h-4 w-4 text-[var(--text-secondary)]" aria-hidden="true" />
-          </div>
-          <div className="mt-2.5 flex flex-wrap items-baseline gap-2">
-            <span
-              className="font-mono text-3xl font-bold tabular-nums"
-              style={{ color: cpcb.colorHex }}
-            >
-              {current.pm25}
-            </span>
+      <SpotlightContainer className="vk-surface rounded-2xl overflow-hidden">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)]">
+          {/* 1. PM2.5 vs 60 µg/m³ Limit */}
+          <div className="p-5 sm:p-6">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-[var(--text-secondary)]">
+                PM2.5 vs 60 µg/m³ Limit
+              </span>
+              <Gauge className="h-4 w-4 text-[var(--text-secondary)]" aria-hidden="true" />
+            </div>
+            <div className="mt-2.5 flex flex-wrap items-baseline gap-2">
+              <span
+                className="font-mono text-3xl font-bold tabular-nums"
+                style={{ color: cpcb.colorHex }}
+              >
+                <AnimatedNumber value={current.pm25} />
+              </span>
             <span className="text-xs text-[var(--text-secondary)]">µg/m³</span>
             <span
               className="rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums"
@@ -144,7 +146,7 @@ export function TelemetryStrip({ telemetry }: TelemetryStripProps) {
           </div>
           <div className="mt-2.5 flex items-baseline gap-2">
             <span className="font-mono text-3xl font-bold text-[var(--accent-primary)] tabular-nums">
-              -{safeWindow.reductionVsMorningPct}%
+              -<AnimatedNumber value={safeWindow.reductionVsMorningPct} />%
             </span>
             <span className="text-xs text-[var(--text-secondary)]">
               vs AM peak
@@ -158,7 +160,8 @@ export function TelemetryStrip({ telemetry }: TelemetryStripProps) {
             </span>
           </p>
         </div>
-      </div>
+        </div>
+      </SpotlightContainer>
     </section>
   );
 }
