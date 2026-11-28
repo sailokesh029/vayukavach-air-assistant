@@ -88,6 +88,7 @@ export function VayuKavachDashboard({
   const [isAiRefining, setIsAiRefining] = useState<boolean>(true);
   const [isLocating, setIsLocating] = useState<boolean>(false);
   const [locateError, setLocateError] = useState<string | null>(null);
+  const [selectedHourOfDay, setSelectedHourOfDay] = useState<number | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
@@ -467,6 +468,7 @@ export function VayuKavachDashboard({
             request={submittedRequest}
             activeLevers={activeLevers}
             isAiRefining={isAiRefining}
+            selectedHourOfDay={selectedHourOfDay}
           />
 
           {/* 1. Unified Telemetry Instrument Ledger */}
@@ -494,6 +496,7 @@ export function VayuKavachDashboard({
                 protectedCigs={liveImpact.protectedCigarettesPerDay}
                 reductionPct={liveImpact.doseReductionPct}
                 city={data.telemetry.resolvedName}
+                microenvironments={liveImpact.microenvironments}
               />
 
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -501,6 +504,8 @@ export function VayuKavachDashboard({
                   <HourlyChart
                     data={hourlySeries}
                     safeWindow={data.telemetry.safeWindow}
+                    selectedHourOfDay={selectedHourOfDay}
+                    onHoverHour={setSelectedHourOfDay}
                   />
                 </div>
                 <div className="lg:col-span-5 min-w-0">

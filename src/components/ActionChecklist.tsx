@@ -194,7 +194,11 @@ export function ActionChecklist({
         </div>
 
         {/* Right 8 Columns: Cascading Staggered Views (`Animated List` pattern) */}
-        <SpotlightContainer className="lg:col-span-8 min-w-0 rounded-2xl">
+        <SpotlightContainer
+          className={`lg:col-span-8 min-w-0 rounded-2xl vk-panel-settle ${
+            isAiRefining ? "opacity-85" : "opacity-100"
+          }`}
+        >
           {activeTab === "routine" && (
             <div role="tabpanel" className="vk-surface rounded-2xl overflow-hidden vk-stagger-in">
               <div

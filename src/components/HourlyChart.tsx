@@ -7,6 +7,7 @@ import {
   CartesianGrid,
   Line,
   ReferenceArea,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -18,6 +19,8 @@ import type { SafeWindow } from "@/lib/telemetry";
 interface HourlyChartProps {
   data: HourlyDosePoint[];
   safeWindow: SafeWindow;
+  selectedHourOfDay?: number | null;
+  onHoverHour?: (hourOfDay: number | null) => void;
 }
 
 const emptySubscribe = () => () => {};
@@ -67,27 +70,38 @@ function ChartTooltip({
   );
 }
 
-export function HourlyChart({ data, safeWindow }: HourlyChartProps) {
+export function HourlyChart({
+  data,
+  safeWindow,
+  selectedHourOfDay = null,
+  onHoverHour,
+}: HourlyChartProps) {
   const isClient = useIsClient();
 
   const safeStartPoint = data.find((d) => d.hourOfDay === safeWindow.startHour);
   const safeEndPoint =
     data.find((d) => d.hourOfDay === safeWindow.endHour) ??
     data[data.length - 1];
+  const hoveredPoint =
+    selectedHourOfDay !== null
+      ? data.find((d) => d.hourOfDay === selectedHourOfDay)
+      : undefined;
 
   return (
     <div className="vk-surface rounded-2xl p-4 sm:p-5 flex flex-col justify-between h-full">
       <div className="flex flex-wrap items-start justify-between gap-2 mb-3">
         <div>
-          <h2 className="text-base font-semibold text-[var(--text-primary)]">
-            24-Hour Exposure & Cleanest 2-Hour Window
-          </h2>
+          <h3 className="text-base font-semibold text-[var(--text-primary)]">
+            24-Hour Exposure &amp; Cleanest 2-Hour Window
+          </h3>
           <p className="text-xs text-[var(--text-secondary)]">
-            Baseline unprotected exposure vs. Smog-Smart routine (µg/m³)
+            Baseline vs. protected routine (µg/m³) - hover chart to scrub the 3D scene by hour
           </p>
         </div>
-        <span className="rounded-md bg-[var(--accent-surface)]/60 px-2.5 py-1 text-xs font-semibold text-[var(--accent-primary)] tabular-nums">
-          Safe band: {safeWindow.startLabel} to {safeWindow.endLabel}
+        <span className="rounded-full bg-[var(--accent-surface)]/65 px-3 py-1 text-xs font-semibold text-[var(--accent-primary)] tabular-nums">
+          {hoveredPoint
+            ? `3D at ${hoveredPoint.hourLabel}: ${hoveredPoint.ambientPm25} µg/m³`
+            : `Safe band: ${safeWindow.startLabel} to ${safeWindow.endLabel}`}
         </span>
       </div>
 
@@ -99,6 +113,13 @@ export function HourlyChart({ data, safeWindow }: HourlyChartProps) {
             <AreaChart
               data={data}
               margin={{ top: 10, right: 12, left: -4, bottom: 0 }}
+              onMouseMove={(state) => {
+                const idx = Number(state?.activeTooltipIndex);
+                if (Number.isInteger(idx) && data[idx] && onHoverHour) {
+                  onHoverHour(data[idx].hourOfDay);
+                }
+              }}
+              onMouseLeave={() => onHoverHour?.(null)}
             >
               <CartesianGrid strokeDasharray="3 3" stroke="#E2DDD3" />
               <XAxis
@@ -121,6 +142,15 @@ export function HourlyChart({ data, safeWindow }: HourlyChartProps) {
                   fillOpacity={0.12}
                   stroke="#0F766E"
                   strokeOpacity={0.35}
+                />
+              )}
+
+              {hoveredPoint && (
+                <ReferenceLine
+                  x={hoveredPoint.hourLabel}
+                  stroke="#0F766E"
+                  strokeDasharray="3 3"
+                  strokeWidth={1.5}
                 />
               )}
 

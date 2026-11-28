@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { Check, Loader2, MoveHorizontal, Pause, Play } from "lucide-react";
+import type { MicroenvironmentBreakdown } from "@/lib/impactModel";
 
 const reducedMotionSubscribe = (onChange: () => void) => {
   if (typeof window === "undefined") return () => {};
@@ -237,8 +238,8 @@ export function useSlidingPillIndicator(
 }
 
 /**
- * Observes viewport intersection to apply `.vk-stagger-in` cleanly without
- * hiding content at rest.
+ * Triggers `.vk-stagger-in` cleanly when the group scrolls into view without
+ * hiding resting SSR content.
  */
 export function StaggerRevealGroup({
   children,
@@ -249,7 +250,7 @@ export function StaggerRevealGroup({
 }) {
   const reducedMotion = usePrefersReducedMotion();
   const groupRef = useRef<HTMLDivElement | null>(null);
-  const [inView, setInView] = useState(true);
+  const [inView, setInView] = useState(false);
 
   useEffect(() => {
     if (reducedMotion) return;
@@ -263,7 +264,7 @@ export function StaggerRevealGroup({
           io.disconnect();
         }
       },
-      { threshold: 0.1 }
+      { threshold: 0.08, rootMargin: "0px 0px -30px 0px" }
     );
     io.observe(el);
     return () => io.disconnect();
@@ -332,7 +333,7 @@ export function HeroFocusFlip({ phrases }: { phrases: string[] }) {
 
 /**
  * Interactive drag/range before-vs-after daily dose comparison bar
- * inspired by Aceternity UI Compare.
+ * featuring proportional 4-microenvironment dose visualization bars across both halves.
  */
 export function DoseCompareSlider({
   baselineUg,
@@ -341,6 +342,7 @@ export function DoseCompareSlider({
   protectedCigs,
   reductionPct,
   city,
+  microenvironments,
 }: {
   baselineUg: number;
   protectedUg: number;
@@ -348,18 +350,21 @@ export function DoseCompareSlider({
   protectedCigs: number;
   reductionPct: number;
   city: string;
+  microenvironments: MicroenvironmentBreakdown[];
 }) {
   const [splitPct, setSplitPct] = useState(50);
+  const safeBaseline = Math.max(1, baselineUg);
+  const protectedTotalPct = Math.min(100, Math.round((protectedUg / safeBaseline) * 100));
 
   return (
-    <div className="vk-surface rounded-2xl p-4 sm:p-5 space-y-3">
+    <div className="vk-surface rounded-2xl p-4 sm:p-5 space-y-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 className="text-sm font-semibold text-[var(--text-primary)]">
             Interactive Routine Comparison ({city})
           </h3>
           <p className="text-xs text-[var(--text-secondary)]">
-            Drag the slider to compare your unprotected baseline vs. protected routine
+            Drag the divider across the 4-zone exposure bars to compare Baseline vs. Protected dose
           </p>
         </div>
         <span className="rounded-full bg-[var(--accent-surface)] px-3 py-1 text-xs font-semibold text-[var(--accent-primary)] tabular-nums">
@@ -367,43 +372,79 @@ export function DoseCompareSlider({
         </span>
       </div>
 
-      <div className="relative h-24 sm:h-20 w-full overflow-hidden rounded-xl border border-[var(--border-subtle)] select-none">
-        {/* Right/Bottom Layer: Protected Routine */}
-        <div className="vk-compare-safe absolute inset-0 flex items-center justify-end px-4 sm:px-6 text-right">
-          <div className="space-y-0.5">
-            <p className="text-xs font-semibold text-[var(--accent-primary)]">
+      <div className="relative h-28 sm:h-24 w-full overflow-hidden rounded-xl border border-[var(--border-subtle)] select-none">
+        {/* Bottom Layer: Protected Routine (Full-width proportional green/teal meter) */}
+        <div className="vk-compare-safe absolute inset-0 flex flex-col justify-between p-3.5 sm:px-5">
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="font-semibold text-[var(--accent-primary)]">
               Protected Routine
-            </p>
-            <p className="font-mono text-lg sm:text-xl font-bold text-[var(--text-primary)] tabular-nums">
-              <AnimatedNumber value={protectedUg} /> µg/day
-            </p>
-            <p className="text-xs text-[var(--text-secondary)] tabular-nums">
+            </span>
+            <span className="tabular-nums text-[var(--text-primary)] font-semibold">
               <span className="font-mono">
-                <AnimatedNumber value={protectedCigs} decimals={1} />
+                <AnimatedNumber value={protectedUg} />
               </span>{" "}
-              cig eq/day
-            </p>
+              µg/day (<span className="font-mono"><AnimatedNumber value={protectedCigs} decimals={1} /></span> cig eq)
+            </span>
+          </div>
+          <div className="h-3 w-full rounded-full bg-[var(--bg-muted)] overflow-hidden flex">
+            {microenvironments.map((m, idx) => {
+              const segPct = (m.protectedUg / safeBaseline) * 100;
+              return (
+                <div
+                  key={`prot-${m.name}`}
+                  style={{
+                    width: `${Math.max(0.5, segPct)}%`,
+                    opacity: 1 - idx * 0.14,
+                  }}
+                  className="h-full bg-[var(--accent-primary)] border-r border-[var(--bg-surface)]/40 last:border-r-0"
+                  title={`${m.name}: ${m.protectedUg} µg protected`}
+                />
+              );
+            })}
+          </div>
+          <div className="flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
+            <span>4-zone protected dose bar ({protectedTotalPct}% of baseline)</span>
+            <span className="font-semibold text-[var(--accent-primary)] tabular-nums">
+              {100 - protectedTotalPct}% avoided
+            </span>
           </div>
         </div>
 
-        {/* Left Clipped Layer: Unprotected Baseline */}
+        {/* Top Clipped Layer: Unprotected Baseline (Full 100% red bar) */}
         <div
-          className="vk-compare-danger absolute inset-0 flex items-center justify-start px-4 sm:px-6 text-left"
+          className="vk-compare-danger absolute inset-0 flex flex-col justify-between p-3.5 sm:px-5"
           style={{ clipPath: `inset(0 ${100 - splitPct}% 0 0)` }}
         >
-          <div className="space-y-0.5">
-            <p className="text-xs font-semibold text-[var(--danger-ink)]">
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="font-semibold text-[var(--danger-ink)]">
               Unprotected Baseline
-            </p>
-            <p className="font-mono text-lg sm:text-xl font-bold text-[var(--text-primary)] tabular-nums">
-              <AnimatedNumber value={baselineUg} /> µg/day
-            </p>
-            <p className="text-xs text-[var(--text-secondary)] tabular-nums">
+            </span>
+            <span className="tabular-nums text-[var(--text-primary)] font-semibold">
               <span className="font-mono">
-                <AnimatedNumber value={baselineCigs} decimals={1} />
+                <AnimatedNumber value={baselineUg} />
               </span>{" "}
-              cig eq/day
-            </p>
+              µg/day (<span className="font-mono"><AnimatedNumber value={baselineCigs} decimals={1} /></span> cig eq)
+            </span>
+          </div>
+          <div className="h-3 w-full rounded-full bg-[var(--bg-muted)] overflow-hidden flex">
+            {microenvironments.map((m, idx) => {
+              const segPct = (m.baselineUg / safeBaseline) * 100;
+              return (
+                <div
+                  key={`base-${m.name}`}
+                  style={{
+                    width: `${Math.max(0.5, segPct)}%`,
+                    opacity: 1 - idx * 0.14,
+                  }}
+                  className="h-full bg-[var(--danger-ink)] border-r border-[var(--bg-surface)]/40 last:border-r-0"
+                  title={`${m.name}: ${m.baselineUg} µg unprotected`}
+                />
+              );
+            })}
+          </div>
+          <div className="flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
+            <span>Indoor + Kitchen + Commute + Walk (100% baseline)</span>
+            <span className="font-semibold text-[var(--danger-ink)]">No shield</span>
           </div>
         </div>
 
@@ -421,8 +462,8 @@ export function DoseCompareSlider({
         {/* Accessible Range Overlay Control */}
         <input
           type="range"
-          min={15}
-          max={85}
+          min={12}
+          max={88}
           value={splitPct}
           aria-label="Drag to compare unprotected baseline vs protected routine dose"
           onChange={(e) => setSplitPct(Number(e.target.value))}

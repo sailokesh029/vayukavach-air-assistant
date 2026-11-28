@@ -3,12 +3,16 @@
 import { ShieldAlert, ShieldCheck, Sparkles } from "lucide-react";
 import type { PlanRequest } from "@/lib/schemas";
 import type { CityTelemetry } from "@/lib/telemetry";
+import { computeSubIndex, getCpcbCategoryMeta } from "@/lib/cpcb";
 import {
   computeActiveZoneExposure,
   type ActiveLevers,
   type ImpactSummary,
 } from "@/lib/impactModel";
-import { AtmosphericDome3D } from "./AtmosphericDome3D";
+import {
+  AtmosphericDome3D,
+  type InspectedHourTelemetry,
+} from "./AtmosphericDome3D";
 import { AnimatedNumber, HeroFocusFlip } from "./MotionPrimitives";
 
 interface AtmosphericHero3DProps {
@@ -17,6 +21,7 @@ interface AtmosphericHero3DProps {
   request: PlanRequest;
   activeLevers: ActiveLevers;
   isAiRefining?: boolean;
+  selectedHourOfDay?: number | null;
 }
 
 export function AtmosphericHero3D({
@@ -25,10 +30,34 @@ export function AtmosphericHero3D({
   request,
   activeLevers,
   isAiRefining = false,
+  selectedHourOfDay = null,
 }: AtmosphericHero3DProps) {
   const { cpcb, inversion, safeWindow, current } = telemetry;
   const { hasPurifier } = request;
   const zone = computeActiveZoneExposure(telemetry, request, activeLevers);
+
+  let inspectedHour: InspectedHourTelemetry | null = null;
+  if (selectedHourOfDay !== null) {
+    const pt = telemetry.hourly.find((h) => h.hourOfDay === selectedHourOfDay);
+    if (pt) {
+      const hourNaqi = computeSubIndex("PM2.5", pt.pm25);
+      const hourMeta = getCpcbCategoryMeta(hourNaqi);
+      const hourRisk: "HIGH" | "MODERATE" | "LOW" =
+        pt.windSpeedKmh < 5 && pt.relativeHumidityPct >= 70
+          ? "HIGH"
+          : pt.windSpeedKmh >= 10
+            ? "LOW"
+            : "MODERATE";
+      inspectedHour = {
+        hourLabel: pt.hourLabel,
+        pm25: pt.pm25,
+        windSpeedKmh: pt.windSpeedKmh,
+        inversionRisk: hourRisk,
+        naqi: hourNaqi,
+        colorHex: hourMeta.colorHex,
+      };
+    }
+  }
 
   // Precision Radial CPCB gauge geometry (112x112 viewBox, radius 44)
   const radius = 44;
@@ -215,6 +244,7 @@ export function AtmosphericHero3D({
                 request={request}
                 activeLevers={activeLevers}
                 zone={zone}
+                inspectedHour={inspectedHour}
               />
             </div>
           </div>

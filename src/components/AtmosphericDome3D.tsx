@@ -4,6 +4,7 @@ import { useEffect, useRef, useSyncExternalStore } from "react";
 import {
   Bike,
   Car,
+  Clock,
   Footprints,
   Home,
   Layers,
@@ -13,6 +14,15 @@ import {
 } from "lucide-react";
 import type { CommuteMode, PlanRequest } from "@/lib/schemas";
 import type { ActiveLevers, ActiveZoneExposure } from "@/lib/impactModel";
+
+export interface InspectedHourTelemetry {
+  hourLabel: string;
+  pm25: number;
+  windSpeedKmh: number;
+  inversionRisk: "HIGH" | "MODERATE" | "LOW";
+  naqi: number;
+  colorHex: string;
+}
 
 export interface AtmosphericDome3DProps {
   city: string;
@@ -26,6 +36,7 @@ export interface AtmosphericDome3DProps {
   request: PlanRequest;
   activeLevers: ActiveLevers;
   zone: ActiveZoneExposure;
+  inspectedHour?: InspectedHourTelemetry | null;
 }
 
 const emptySubscribe = () => () => {};
@@ -97,9 +108,9 @@ const HEIGHT_GAMMA: Record<AtmosphericDome3DProps["inversionRisk"], number> = {
 };
 
 const LID_LABEL: Record<AtmosphericDome3DProps["inversionRisk"], string> = {
-  HIGH: "Low Lid · ~180m",
-  MODERATE: "Mid Lid · ~450m",
-  LOW: "High Lid · ~900m",
+  HIGH: "Low Lid ~180m",
+  MODERATE: "Mid Lid ~450m",
+  LOW: "High Lid ~900m",
 };
 
 const COOKING_SHORT: Record<PlanRequest["cookingFuel"], string> = {
@@ -116,52 +127,6 @@ const PIN_TAG: Record<CommuteMode, string> = {
   metro_ac_bus: "YOU · METRO",
 };
 
-// Precompute geodesic hemisphere dome vertices & triangle indices
-const SEGMENTS = 14;
-const LATITUDE_DEGS = [0, 22.5, 45, 67.5];
-const DOME_VERTICES: Array<[number, number, number]> = [];
-
-LATITUDE_DEGS.forEach((deg, ringIdx) => {
-  const lat = deg * DEG_TO_RAD;
-  for (let i = 0; i < SEGMENTS; i++) {
-    const lon = ((i + (ringIdx % 2) * 0.5) * 2 * Math.PI) / SEGMENTS;
-    DOME_VERTICES.push([
-      DOME_RADIUS * Math.cos(lat) * Math.cos(lon),
-      DOME_RADIUS * Math.sin(lat),
-      DOME_CENTER_Z + DOME_RADIUS * Math.cos(lat) * Math.sin(lon),
-    ]);
-  }
-});
-DOME_VERTICES.push([0, DOME_RADIUS, DOME_CENTER_Z]);
-const APEX_INDEX = LATITUDE_DEGS.length * SEGMENTS;
-
-const vertexIndex = (ring: number, seg: number) =>
-  ring * SEGMENTS + (((seg % SEGMENTS) + SEGMENTS) % SEGMENTS);
-
-const DOME_TRIANGLES: Array<[number, number, number]> = [];
-for (let r = 0; r < 3; r++) {
-  for (let s = 0; s < SEGMENTS; s++) {
-    const nextOffset = r % 2 === 0 ? s : s + 1;
-    DOME_TRIANGLES.push([
-      vertexIndex(r, s),
-      vertexIndex(r, s + 1),
-      vertexIndex(r + 1, nextOffset),
-    ]);
-    DOME_TRIANGLES.push([
-      vertexIndex(r + 1, nextOffset),
-      vertexIndex(r + 1, nextOffset + 1),
-      vertexIndex(r, s + 1),
-    ]);
-  }
-}
-for (let s = 0; s < SEGMENTS; s++) {
-  DOME_TRIANGLES.push([
-    vertexIndex(3, s),
-    vertexIndex(3, s + 1),
-    APEX_INDEX,
-  ]);
-}
-
 const BASE_YAW = 35;
 const BASE_PITCH = 27;
 const MAX_ORBIT_DEG = 9;
@@ -175,17 +140,17 @@ interface BoxPalette {
 }
 
 const BUILDING_PALETTE: BoxPalette = {
-  top: "#F6F3EC",
-  front: "#E1DBD0",
-  right: "#CEC7B8",
+  top: "#F8F6F0",
+  front: "#E3DDD2",
+  right: "#D1CABC",
   left: "#C7C0B0",
-  back: "#D3CDC0",
+  back: "#D5CFC2",
 };
 
 const PARAPET_PALETTE: BoxPalette = {
-  top: "#ECE7DC",
-  front: "#CFC8B8",
-  right: "#BEB7A5",
+  top: "#EFEBE1",
+  front: "#D1CAB9",
+  right: "#BFB7A6",
   left: "#B9B19F",
   back: "#C5BEB0",
 };
@@ -199,11 +164,11 @@ const OUTER_TOWER_PALETTE: BoxPalette = {
 };
 
 const BALCONY_SHIELD_PALETTE: BoxPalette = {
-  top: "rgba(15, 118, 110, 0.22)",
-  front: "rgba(15, 118, 110, 0.16)",
-  right: "rgba(15, 118, 110, 0.13)",
-  left: "rgba(15, 118, 110, 0.11)",
-  back: "rgba(15, 118, 110, 0.11)",
+  top: "rgba(15, 118, 110, 0.18)",
+  front: "rgba(15, 118, 110, 0.14)",
+  right: "rgba(15, 118, 110, 0.12)",
+  left: "rgba(15, 118, 110, 0.10)",
+  back: "rgba(15, 118, 110, 0.10)",
 };
 
 const PURIFIER_PALETTE: BoxPalette = {
@@ -215,17 +180,25 @@ const PURIFIER_PALETTE: BoxPalette = {
 };
 
 const COURTYARD_PALETTE: BoxPalette = {
-  top: "rgba(15, 118, 110, 0.24)",
+  top: "rgba(15, 118, 110, 0.22)",
   front: "rgba(15, 118, 110, 0.42)",
   right: "rgba(15, 118, 110, 0.34)",
   left: "rgba(15, 118, 110, 0.28)",
   back: "rgba(15, 118, 110, 0.24)",
 };
 
-const AUTO_PALETTE: BoxPalette = {
+const AUTO_CHASSIS_PALETTE: BoxPalette = {
   top: "#FACC15",
-  front: "#15803D",
-  right: "#166534",
+  front: "#CA8A04",
+  right: "#A16207",
+  left: "#A16207",
+  back: "#EAB308",
+};
+
+const AUTO_HOOD_PALETTE: BoxPalette = {
+  top: "#15803D",
+  front: "#166534",
+  right: "#14532D",
   left: "#14532D",
   back: "#166534",
 };
@@ -239,7 +212,7 @@ const CAR_PALETTE: BoxPalette = {
 };
 
 const METRO_PALETTE: BoxPalette = {
-  top: "#E2E8F0",
+  top: "#F1F5F9",
   front: "#0F766E",
   right: "#1E293B",
   left: "#1E293B",
@@ -274,7 +247,12 @@ export function AtmosphericDome3D(props: AtmosphericDome3DProps) {
     colorHex,
     request,
     zone,
+    inspectedHour = null,
   } = props;
+
+  const activeNaqi = inspectedHour?.naqi ?? naqi;
+  const activeRisk = inspectedHour?.inversionRisk ?? inversionRisk;
+  const activeColorHex = inspectedHour?.colorHex ?? colorHex;
 
   const isClient = useIsClient();
   const reducedMotion = usePrefersReducedMotion();
@@ -315,25 +293,29 @@ export function AtmosphericDome3D(props: AtmosphericDome3DProps) {
         case "wfh":
           return [-1.7, 5.2, -0.95];
         case "walk_cycle":
-          return [3.65, 1.5, 3.3];
+          return [3.65, 1.55, 3.3];
         case "two_wheeler_auto":
-          return [roadX, 1.5, 8.55];
+          return [roadX, 1.65, 8.55];
         case "car_recirculate":
-          return [roadX, 1.45, 8.55];
+          return [roadX, 1.5, 8.55];
         case "metro_ac_bus":
           return [roadX * 1.1, 3.05, 11.15];
       }
     };
 
     const startLoc = getAnchorForMode(initial.request.commuteMode, 0);
+    const startNaqi = initial.inspectedHour?.naqi ?? initial.naqi;
+    const startRisk = initial.inspectedHour?.inversionRisk ?? initial.inversionRisk;
+    const startHex = initial.inspectedHour?.colorHex ?? initial.colorHex;
+
     const anim = {
-      naqiNorm: clamp(initial.naqi / 500, 0, 1),
+      naqiNorm: clamp(startNaqi / 500, 0, 1),
       zoneNaqiNorm: clamp(initial.zone.zoneNaqi / 500, 0, 1),
       indoorPmNorm: clamp(initial.zone.indoorPm25 / 220, 0, 1),
-      lidY: LID_ALTITUDE[initial.inversionRisk],
-      gamma: HEIGHT_GAMMA[initial.inversionRisk],
-      lidOpacity: LID_OPACITY[initial.inversionRisk],
-      rgb: hexToRgb(initial.colorHex) as [number, number, number],
+      lidY: LID_ALTITUDE[startRisk],
+      gamma: HEIGHT_GAMMA[startRisk],
+      lidOpacity: LID_OPACITY[startRisk],
+      rgb: hexToRgb(startHex) as [number, number, number],
       zoneRgb: hexToRgb(initial.zone.zoneColorHex) as [number, number, number],
       purifierMix: initial.request.hasPurifier ? 1 : 0,
       agarbattiMix: initial.request.usesIncenseOrCoils ? 1 : 0,
@@ -396,19 +378,24 @@ export function AtmosphericDome3D(props: AtmosphericDome3DProps) {
 
       const current = propsRef.current;
       const { request: curReq, activeLevers: curLevers, zone: curZone } = current;
-      const lerpSlow = reducedMotion ? 1 : 1 - Math.exp(-dt * 3.5);
-      const lerpFast = reducedMotion ? 1 : 1 - Math.exp(-dt * 6.5);
+      const hourSpec = current.inspectedHour;
+      const targetNaqi = hourSpec?.naqi ?? current.naqi;
+      const targetRisk = hourSpec?.inversionRisk ?? current.inversionRisk;
+      const targetWind = hourSpec?.windSpeedKmh ?? current.windSpeedKmh;
+      const targetColorHex = hourSpec?.colorHex ?? current.colorHex;
+
+      const lerpSlow = reducedMotion ? 1 : 1 - Math.exp(-dt * 4);
+      const lerpFast = reducedMotion ? 1 : 1 - Math.exp(-dt * 7);
       const pointer = pointerRef.current;
 
-      anim.naqiNorm += (clamp(current.naqi / 500, 0, 1) - anim.naqiNorm) * lerpSlow;
+      anim.naqiNorm += (clamp(targetNaqi / 500, 0, 1) - anim.naqiNorm) * lerpSlow;
       anim.zoneNaqiNorm +=
         (clamp(curZone.zoneNaqi / 500, 0, 1) - anim.zoneNaqiNorm) * lerpSlow;
       anim.indoorPmNorm +=
         (clamp(curZone.indoorPm25 / 220, 0, 1) - anim.indoorPmNorm) * lerpSlow;
-      anim.lidY += (LID_ALTITUDE[current.inversionRisk] - anim.lidY) * lerpSlow;
-      anim.gamma += (HEIGHT_GAMMA[current.inversionRisk] - anim.gamma) * lerpSlow;
-      anim.lidOpacity +=
-        (LID_OPACITY[current.inversionRisk] - anim.lidOpacity) * lerpSlow;
+      anim.lidY += (LID_ALTITUDE[targetRisk] - anim.lidY) * lerpSlow;
+      anim.gamma += (HEIGHT_GAMMA[targetRisk] - anim.gamma) * lerpSlow;
+      anim.lidOpacity += (LID_OPACITY[targetRisk] - anim.lidOpacity) * lerpSlow;
       anim.purifierMix += ((curReq.hasPurifier ? 1 : 0) - anim.purifierMix) * lerpSlow;
       anim.agarbattiMix +=
         ((curReq.usesIncenseOrCoils ? 1 : 0) - anim.agarbattiMix) * lerpSlow;
@@ -424,7 +411,7 @@ export function AtmosphericDome3D(props: AtmosphericDome3DProps) {
               : 1.0;
       anim.kitchenPlumeMix += (kitchenTarget - anim.kitchenPlumeMix) * lerpSlow;
 
-      const targetRgb = hexToRgb(current.colorHex);
+      const targetRgb = hexToRgb(targetColorHex);
       const targetZoneRgb = hexToRgb(curZone.zoneColorHex);
       for (let i = 0; i < 3; i++) {
         anim.rgb[i] += (targetRgb[i] - anim.rgb[i]) * lerpSlow;
@@ -530,9 +517,9 @@ export function AtmosphericDome3D(props: AtmosphericDome3DProps) {
 
       const lidCompression = 1 - (anim.lidY - 5.4) / 5.8;
 
-      // Sky gradient backdrop
+      // Sky gradient backdrop (warmer/brighter when dispersing low risk; richer haze on high risk)
       const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
-      skyGrad.addColorStop(0, "#ECE8DF");
+      skyGrad.addColorStop(0, "#EAE6DC");
       skyGrad.addColorStop(0.55, "#F3EFE7");
       skyGrad.addColorStop(1, "#F7F5F0");
       ctx.fillStyle = skyGrad;
@@ -557,14 +544,34 @@ export function AtmosphericDome3D(props: AtmosphericDome3DProps) {
       ctx.fillStyle = hazeAura;
       ctx.fillRect(0, 0, width, height);
 
-      // Island disc shadow & ground platform
+      // Soft studio tabletop contact shadow beneath the 3D island plinth
       drawPolygon(
-        circlePoints(GROUND_RADIUS + 0.4, -0.35, 0, 0),
-        "rgba(24, 24, 27, 0.06)"
+        circlePoints(GROUND_RADIUS + 0.75, -0.78, 0.25, 0.45),
+        "rgba(24, 24, 27, 0.08)"
       );
-      drawPolygon(circlePoints(GROUND_RADIUS, 0, 0, 0), "#E8E3D8", "#D0C9BA", 1.2);
+      drawPolygon(
+        circlePoints(GROUND_RADIUS + 0.25, -0.58, 0.1, 0.2),
+        "rgba(24, 24, 27, 0.11)"
+      );
 
-      // Outer southern traffic highway completely outside the dome perimeter (z = 7.4..9.8)
+      // Extruded 3D stone plinth bevel rim (y = 0 down to y = -0.52 along camera-facing arc)
+      const plinthSegs = 64;
+      const topRim = circlePoints(GROUND_RADIUS, 0, 0, 0, plinthSegs);
+      const botRim = circlePoints(GROUND_RADIUS, -0.52, 0, 0, plinthSegs);
+      for (let i = 0; i < plinthSegs; i++) {
+        const next = (i + 1) % plinthSegs;
+        if (topRim[i][2] > -1.5 || topRim[next][2] > -1.5) {
+          drawPolygon(
+            [topRim[i], topRim[next], botRim[next], botRim[i]],
+            topRim[i][0] < originX ? "#CFC8B8" : "#C2BAA8"
+          );
+        }
+      }
+
+      // Ground disc top surface
+      drawPolygon(topRim, "#EBE6DC", "#CEC7B7", 1.1);
+
+      // Outer southern traffic highway completely outside the dome perimeter
       drawPolygon(
         [
           project(-10.8, 0.01, 7.3),
@@ -572,12 +579,12 @@ export function AtmosphericDome3D(props: AtmosphericDome3DProps) {
           project(8.8, 0.01, 9.9),
           project(-8.8, 0.01, 9.9),
         ],
-        "#D6D0C3"
+        "#D5CFC1"
       );
 
       ctx.setLineDash([7, 7]);
-      ctx.strokeStyle = "rgba(252, 251, 248, 0.92)";
-      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = "rgba(252, 251, 248, 0.94)";
+      ctx.lineWidth = 1.25;
       const laneA = project(-9.6, 0.02, 8.6);
       const laneB = project(9.6, 0.02, 8.6);
       ctx.beginPath();
@@ -586,7 +593,7 @@ export function AtmosphericDome3D(props: AtmosphericDome3DProps) {
       ctx.stroke();
       ctx.setLineDash([]);
 
-      // Protected dome floor tint (centered at DOME_CENTER_Z = -1.6)
+      // Protected dome floor tint
       const indoorWarmMix = clamp(
         anim.indoorPmNorm * (1 - anim.purifierMix * 0.45),
         0,
@@ -614,48 +621,78 @@ export function AtmosphericDome3D(props: AtmosphericDome3DProps) {
       // Soft ground shadow under apartment tower
       drawPolygon(
         [
-          project(-4.3, 0.03, -5.7),
-          project(1.9, 0.03, -5.7),
-          project(2.1, 0.03, -1.5),
-          project(-4.1, 0.03, -1.5),
+          project(-4.35, 0.03, -5.75),
+          project(2.05, 0.03, -5.75),
+          project(2.25, 0.03, -1.45),
+          project(-4.15, 0.03, -1.45),
         ],
-        "rgba(24, 24, 27, 0.09)"
+        "rgba(24, 24, 27, 0.10)"
       );
 
-      // Geodesic dome mesh pass (back triangles behind scene)
-      const domeBreath = 1 + (reducedMotion ? 0 : Math.sin(elapsed * 1.1) * 0.005);
-      const projectedDome = DOME_VERTICES.map((v) =>
-        project(
-          v[0] * domeBreath,
-          v[1] * domeBreath,
-          DOME_CENTER_Z + (v[2] - DOME_CENTER_Z) * domeBreath
-        )
-      );
-      const domeDepthRef = rotatePoint(0, 3.0, DOME_CENTER_Z)[2];
-      const backTriangles: Array<{ depth: number; tri: [number, number, number] }> = [];
-      const frontTriangles: Array<{ depth: number; tri: [number, number, number] }> = [];
+      const domeBreath = 1 + (reducedMotion ? 0 : Math.sin(elapsed * 1.1) * 0.004);
+      const drawDomeArcRibs = (backHalf: boolean) => {
+        const latAngles = [24, 50, 72];
+        for (const deg of latAngles) {
+          const lat = deg * DEG_TO_RAD;
+          const r = DOME_RADIUS * Math.cos(lat) * domeBreath;
+          const y = DOME_RADIUS * Math.sin(lat) * domeBreath;
+          const pts = circlePoints(r, y, 0, DOME_CENTER_Z, 48);
+          ctx.beginPath();
+          let started = false;
+          for (let i = 0; i < pts.length; i++) {
+            const pt = pts[i];
+            const isBack = pt[2] < domeScreenCenter[2];
+            if (isBack === backHalf) {
+              if (!started) {
+                ctx.moveTo(pt[0], pt[1]);
+                started = true;
+              } else {
+                ctx.lineTo(pt[0], pt[1]);
+              }
+            } else {
+              started = false;
+            }
+          }
+          ctx.strokeStyle = backHalf
+            ? "rgba(15, 118, 110, 0.14)"
+            : "rgba(15, 118, 110, 0.28)";
+          ctx.lineWidth = backHalf ? 0.7 : 0.9;
+          ctx.stroke();
+        }
 
-      for (const tri of DOME_TRIANGLES) {
-        const avgZ =
-          (projectedDome[tri[0]][2] +
-            projectedDome[tri[1]][2] +
-            projectedDome[tri[2]][2]) /
-          3;
-        const item = { depth: avgZ, tri };
-        if (avgZ < domeDepthRef) backTriangles.push(item);
-        else frontTriangles.push(item);
-      }
-      backTriangles.sort((a, b) => a.depth - b.depth);
-      frontTriangles.sort((a, b) => a.depth - b.depth);
+        // 4 clean meridian structural glass ribs
+        for (let m = 0; m < 4; m++) {
+          const phi = (m * Math.PI) / 4;
+          ctx.beginPath();
+          let started = false;
+          for (let s = 0; s <= 24; s++) {
+            const theta = (s / 24) * Math.PI;
+            const px = DOME_RADIUS * Math.cos(theta) * Math.cos(phi) * domeBreath;
+            const py = DOME_RADIUS * Math.sin(theta) * domeBreath;
+            const pz = DOME_CENTER_Z + DOME_RADIUS * Math.cos(theta) * Math.sin(phi) * domeBreath;
+            const pt = project(px, py, pz);
+            const isBack = pt[2] < domeScreenCenter[2];
+            if (isBack === backHalf) {
+              if (!started) {
+                ctx.moveTo(pt[0], pt[1]);
+                started = true;
+              } else {
+                ctx.lineTo(pt[0], pt[1]);
+              }
+            } else {
+              started = false;
+            }
+          }
+          ctx.strokeStyle = backHalf
+            ? "rgba(15, 118, 110, 0.14)"
+            : "rgba(15, 118, 110, 0.30)";
+          ctx.lineWidth = backHalf ? 0.7 : 0.9;
+          ctx.stroke();
+        }
+      };
 
-      for (const { tri } of backTriangles) {
-        drawPolygon(
-          [projectedDome[tri[0]], projectedDome[tri[1]], projectedDome[tri[2]]],
-          "rgba(15, 118, 110, 0.025)",
-          "rgba(15, 118, 110, 0.16)",
-          0.75
-        );
-      }
+      // Draw far dome structural ribs behind interior architecture
+      drawDomeArcRibs(true);
 
       const drawables: Array<{ depth: number; draw: () => void }> = [];
 
@@ -770,7 +807,9 @@ export function AtmosphericDome3D(props: AtmosphericDome3DProps) {
                     });
                     drawPolygon(
                       pane,
-                      lit ? "rgba(217, 160, 60, 0.62)" : "rgba(24, 24, 27, 0.16)"
+                      lit ? "rgba(217, 160, 60, 0.65)" : "rgba(24, 24, 27, 0.16)",
+                      "rgba(24, 24, 27, 0.08)",
+                      0.5
                     );
                   }
                 }
@@ -781,6 +820,15 @@ export function AtmosphericDome3D(props: AtmosphericDome3DProps) {
             },
           });
         }
+      };
+
+      // Helper for sculpted grounded vehicles
+      const pushVehicleShadow = (vx: number, vz: number, rx: number, rz: number) => {
+        const sPts = Array.from({ length: 18 }, (_, i) => {
+          const theta = (i / 18) * Math.PI * 2;
+          return project(vx + rx * Math.cos(theta), 0.03, vz + rz * Math.sin(theta));
+        });
+        drawPolygon(sPts, "rgba(24, 24, 27, 0.16)");
       };
 
       // Outside smog-veiled neighboring apartment silhouettes
@@ -796,7 +844,7 @@ export function AtmosphericDome3D(props: AtmosphericDome3DProps) {
         depthBias: -3,
       });
 
-      // Protected apartment tower + rooftop water tank inside the dome
+      // Protected Indian apartment tower + rooftop parapet, solar deck & water tank
       pushBox(-4.1, 1.5, 0, 7.6, -5.5, -2.0, BUILDING_PALETTE, "#ABA494", {
         windows: { front: [4, 6], right: [3, 6] },
         depthBias: -1.8,
@@ -809,6 +857,10 @@ export function AtmosphericDome3D(props: AtmosphericDome3DProps) {
       });
       pushBox(-0.1, 0.85, 7.95, 8.65, -4.6, -3.7, PURIFIER_PALETTE, "#0B5E57", {
         depthBias: -1.1,
+      });
+      // Solar glass roof tile array on terrace
+      pushBox(-1.4, 0.9, 7.95, 8.1, -3.1, -2.2, METRO_PALETTE, "#334155", {
+        depthBias: -1.05,
       });
 
       // Illuminated Kitchen Bay on lower front-right facade reflecting cookingFuel
@@ -830,21 +882,21 @@ export function AtmosphericDome3D(props: AtmosphericDome3DProps) {
               : "rgba(234, 88, 12, 0.55)";
           const bayStroke = isInduction ? "#0284C7" : "#EA580C";
           drawPolygon(kitchenQuad, bayFill, bayStroke, 1.2);
-          if (isInduction) {
-            ctx.fillStyle = "rgba(15, 118, 110, 0.85)";
-            ctx.beginPath();
-            ctx.arc(kitchenCenter[0], kitchenCenter[1] + 0.1 * scale, scale * 0.25, 0, Math.PI * 2);
-            ctx.fill();
-          } else {
-            ctx.fillStyle = "rgba(249, 115, 22, 0.9)";
-            ctx.beginPath();
-            ctx.arc(kitchenCenter[0], kitchenCenter[1] + 0.2 * scale, scale * 0.22, 0, Math.PI * 2);
-            ctx.fill();
-          }
+          ctx.fillStyle = isInduction
+            ? "rgba(15, 118, 110, 0.85)"
+            : "rgba(249, 115, 22, 0.9)";
+          ctx.beginPath();
+          ctx.arc(
+            kitchenCenter[0],
+            kitchenCenter[1] + (isInduction ? 0.1 : 0.2) * scale,
+            scale * (isInduction ? 0.25 : 0.22),
+            0,
+            Math.PI * 2
+          );
+          ctx.fill();
         },
       });
 
-      // Side Kitchen Exhaust Chimney Duct when lpg_with_exhaust is selected
       if (curReq.cookingFuel === "lpg_with_exhaust") {
         pushBox(1.5, 2.25, 1.75, 2.55, -3.9, -3.2, OUTER_TOWER_PALETTE, "#64748B", {
           depthBias: 0.2,
@@ -854,7 +906,7 @@ export function AtmosphericDome3D(props: AtmosphericDome3DProps) {
           depth: ventOut[2] + 0.3,
           draw: () => {
             for (let p = 0; p < 4; p++) {
-              const phase = ((elapsed * 1.1 + p * 0.25) % 1);
+              const phase = (elapsed * 1.1 + p * 0.25) % 1;
               const px = ventOut[0] + phase * scale * 1.4;
               const py = ventOut[1] - phase * scale * 0.9;
               ctx.fillStyle = `rgba(120, 113, 108, ${(1 - phase) * 0.52})`;
@@ -866,7 +918,7 @@ export function AtmosphericDome3D(props: AtmosphericDome3DProps) {
         });
       }
 
-      // Balcony Veranda / WFH Desk Bay (y = 3.85..4.95, z = -2.0..-0.2)
+      // Balcony Veranda / WFH Desk Bay
       pushBox(
         -3.7,
         -0.7,
@@ -900,34 +952,94 @@ export function AtmosphericDome3D(props: AtmosphericDome3DProps) {
         { depthBias: 0.2 }
       );
 
-      // WFH Desk + resident silhouette inside balcony bay when commuteMode === "wfh"
+      // Helper for sculpted grounded figures
+      const pushPerson = (
+        px: number,
+        pyBase: number,
+        pz: number,
+        heightUnits: number,
+        accentHex: string,
+        headHex: string,
+        options?: { cane?: boolean; backpack?: boolean; ringRadius?: number; ringStroke?: string }
+      ) => {
+        const feet = project(px, pyBase, pz);
+        const waist = project(px, pyBase + heightUnits * 0.42, pz);
+        const torsoTop = project(px, pyBase + heightUnits * 0.8, pz);
+        const head = project(px, pyBase + heightUnits, pz);
+        const ring = options?.ringRadius
+          ? circlePoints(options.ringRadius, pyBase + 0.02, px, pz, 24)
+          : null;
+        const bag = options?.backpack ? project(px - 0.18, pyBase + heightUnits * 0.58, pz - 0.1) : null;
+        const caneTop = options?.cane ? project(px + 0.3, pyBase + heightUnits * 0.55, pz + 0.1) : null;
+        const caneBot = options?.cane ? project(px + 0.34, pyBase, pz + 0.1) : null;
+
+        drawables.push({
+          depth: feet[2] + 0.48,
+          draw: () => {
+            if (ring) {
+              drawPolygon(
+                ring,
+                "rgba(15, 118, 110, 0.14)",
+                options?.ringStroke ?? "rgba(15, 118, 110, 0.8)",
+                1.15
+              );
+            }
+            ctx.fillStyle = "rgba(24, 24, 27, 0.16)";
+            ctx.beginPath();
+            ctx.ellipse(feet[0], feet[1], scale * 0.25, scale * 0.11, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            if (caneTop && caneBot) {
+              ctx.strokeStyle = "#78716C";
+              ctx.lineWidth = Math.max(1.2, scale * 0.06);
+              ctx.beginPath();
+              ctx.moveTo(caneTop[0], caneTop[1]);
+              ctx.lineTo(caneBot[0], caneBot[1]);
+              ctx.stroke();
+            }
+            if (bag) {
+              ctx.fillStyle = "#D97706";
+              ctx.beginPath();
+              ctx.arc(bag[0], bag[1], Math.max(2.6, scale * 0.16), 0, Math.PI * 2);
+              ctx.fill();
+            }
+            // Legs + torso
+            ctx.strokeStyle = "#18181B";
+            ctx.lineWidth = Math.max(2.0, scale * 0.1);
+            ctx.lineCap = "round";
+            ctx.beginPath();
+            ctx.moveTo(feet[0] - scale * 0.07, feet[1]);
+            ctx.lineTo(waist[0], waist[1]);
+            ctx.moveTo(feet[0] + scale * 0.07, feet[1]);
+            ctx.lineTo(waist[0], waist[1]);
+            ctx.stroke();
+
+            ctx.strokeStyle = accentHex;
+            ctx.lineWidth = Math.max(3.4, scale * 0.2);
+            ctx.beginPath();
+            ctx.moveTo(waist[0], waist[1]);
+            ctx.lineTo(torsoTop[0], torsoTop[1]);
+            ctx.stroke();
+
+            ctx.fillStyle = headHex;
+            ctx.beginPath();
+            ctx.arc(head[0], head[1], Math.max(2.6, scale * 0.17), 0, Math.PI * 2);
+            ctx.fill();
+          },
+        });
+      };
+
+      // WFH Desk + resident inside balcony bay when commuteMode === "wfh"
       if (curReq.commuteMode === "wfh") {
         pushBox(-2.15, -1.25, 4.02, 4.42, -1.35, -0.75, BUILDING_PALETTE, "#0F766E", {
           depthBias: 0.3,
         });
         if (curReq.householdMembers.adultCommuter || !curReq.householdMembers.schoolChild) {
-          const wfhFeet = project(-1.7, 4.02, -0.95);
-          const wfhHead = project(-1.7, 5.0, -0.95);
-          drawables.push({
-            depth: wfhFeet[2] + 0.42,
-            draw: () => {
-              ctx.strokeStyle = "#18181B";
-              ctx.lineWidth = Math.max(2.1, scale * 0.12);
-              ctx.lineCap = "round";
-              ctx.beginPath();
-              ctx.moveTo(wfhFeet[0], wfhFeet[1]);
-              ctx.lineTo(wfhHead[0], wfhHead[1] + scale * 0.18);
-              ctx.stroke();
-              ctx.fillStyle = "#0F766E";
-              ctx.beginPath();
-              ctx.arc(wfhHead[0], wfhHead[1], Math.max(2.6, scale * 0.18), 0, Math.PI * 2);
-              ctx.fill();
-            },
-          });
+          pushPerson(-1.7, 4.02, -0.95, 1.02, "#0F766E", "#18181B");
         }
       }
 
-      // HEPA Room Purifier tower on balcony (visible when hasPurifier === true)
+      // HEPA Room Purifier tower on balcony
       if (anim.purifierMix > 0.08) {
         const topY = 4.02 + 1.2 * anim.purifierMix;
         pushBox(-3.35, -2.7, 4.02, topY, -1.55, -0.9, PURIFIER_PALETTE, "#094E48", {
@@ -937,7 +1049,7 @@ export function AtmosphericDome3D(props: AtmosphericDome3DProps) {
         drawables.push({
           depth: ventPt[2] + 0.65,
           draw: () => {
-            const glowR = (0.42 + (reducedMotion ? 0 : Math.sin(elapsed * 3) * 0.09)) * scale;
+            const glowR = (0.44 + (reducedMotion ? 0 : Math.sin(elapsed * 3) * 0.09)) * scale;
             const g = ctx.createRadialGradient(
               ventPt[0],
               ventPt[1],
@@ -946,7 +1058,7 @@ export function AtmosphericDome3D(props: AtmosphericDome3DProps) {
               ventPt[1],
               glowR
             );
-            g.addColorStop(0, `rgba(45, 212, 191, ${0.8 * anim.purifierMix})`);
+            g.addColorStop(0, `rgba(45, 212, 191, ${0.82 * anim.purifierMix})`);
             g.addColorStop(1, "rgba(15, 118, 110, 0)");
             ctx.fillStyle = g;
             ctx.beginPath();
@@ -956,7 +1068,7 @@ export function AtmosphericDome3D(props: AtmosphericDome3DProps) {
         });
       }
 
-      // Agarbatti / Mosquito Coil Ember & Curling Smoke Ribbons on balcony
+      // Agarbatti / Mosquito Coil Ember & Curling Smoke Ribbons
       if (anim.agarbattiMix > 0.08) {
         const emberPt = project(-2.45, 4.18, -0.5);
         drawables.push({
@@ -987,7 +1099,7 @@ export function AtmosphericDome3D(props: AtmosphericDome3DProps) {
         });
       }
 
-      // Protected Courtyard Sanctuary Pad inside the dome (x = 1.6..6.4, z = -0.2..4.2)
+      // Protected Courtyard Sanctuary Pad inside the dome
       pushBox(1.6, 6.4, 0, 0.18, -0.2, 4.2, COURTYARD_PALETTE, "rgba(15, 118, 110, 0.85)", {
         depthBias: 0.15,
       });
@@ -998,159 +1110,86 @@ export function AtmosphericDome3D(props: AtmosphericDome3DProps) {
         drawables.push({
           depth: base[2] + 0.35,
           draw: () => {
+            ctx.fillStyle = "rgba(24, 24, 27, 0.14)";
+            ctx.beginPath();
+            ctx.ellipse(base[0] + scale * 0.1, base[1], scale * 0.55, scale * 0.24, 0, 0, Math.PI * 2);
+            ctx.fill();
+
             ctx.strokeStyle = "#6E5A47";
-            ctx.lineWidth = Math.max(1.8, scale * 0.11);
+            ctx.lineWidth = Math.max(2.0, scale * 0.12);
             ctx.beginPath();
             ctx.moveTo(base[0], base[1]);
             ctx.lineTo(top[0], top[1]);
             ctx.stroke();
 
-            ctx.fillStyle = "rgba(15, 118, 110, 0.72)";
+            // Volumetric multi-sphere tree canopy
+            ctx.fillStyle = "rgba(11, 94, 87, 0.78)";
             ctx.beginPath();
-            ctx.arc(top[0], top[1], scale * 0.56, 0, Math.PI * 2);
+            ctx.arc(top[0] + scale * 0.16, top[1] + scale * 0.12, scale * 0.44, 0, Math.PI * 2);
             ctx.fill();
-            ctx.fillStyle = "rgba(20, 147, 138, 0.55)";
+            ctx.fillStyle = "rgba(15, 118, 110, 0.86)";
             ctx.beginPath();
-            ctx.arc(top[0] - scale * 0.2, top[1] - scale * 0.13, scale * 0.4, 0, Math.PI * 2);
+            ctx.arc(top[0], top[1], scale * 0.54, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = "rgba(45, 212, 191, 0.35)";
+            ctx.beginPath();
+            ctx.arc(top[0] - scale * 0.18, top[1] - scale * 0.18, scale * 0.34, 0, Math.PI * 2);
             ctx.fill();
           },
         });
       };
-      drawTree(5.6, 0.7, 1.4);
-      drawTree(2.2, 3.6, 1.1);
+      drawTree(5.6, 0.7, 1.45);
+      drawTree(2.2, 3.6, 1.15);
 
-      // Household Member 1: Elder / Respiratory figure inside sheltered courtyard
       if (curReq.householdMembers.elderOrRespiratory) {
-        const ex = 2.45;
-        const ez = 1.35;
-        const eFeet = project(ex, 0.18, ez);
-        const eTop = project(ex, 1.08, ez);
-        const eHead = project(ex, 1.32, ez);
-        const caneTop = project(ex + 0.32, 0.72, ez + 0.12);
-        const caneBot = project(ex + 0.36, 0.18, ez + 0.12);
-        const elderRing = circlePoints(0.68, 0.2, ex, ez, 24);
-        drawables.push({
-          depth: eFeet[2] + 0.45,
-          draw: () => {
-            drawPolygon(
-              elderRing,
-              "rgba(15, 118, 110, 0.16)",
-              "rgba(15, 118, 110, 0.75)",
-              1
-            );
-            ctx.strokeStyle = "#78716C";
-            ctx.lineWidth = Math.max(1.2, scale * 0.06);
-            ctx.beginPath();
-            ctx.moveTo(caneTop[0], caneTop[1]);
-            ctx.lineTo(caneBot[0], caneBot[1]);
-            ctx.stroke();
-            ctx.strokeStyle = "#3F3F46";
-            ctx.lineWidth = Math.max(2.1, scale * 0.12);
-            ctx.lineCap = "round";
-            ctx.beginPath();
-            ctx.moveTo(eFeet[0], eFeet[1]);
-            ctx.lineTo(eTop[0], eTop[1]);
-            ctx.stroke();
-            ctx.fillStyle = "#52525B";
-            ctx.beginPath();
-            ctx.arc(eHead[0], eHead[1], Math.max(2.5, scale * 0.18), 0, Math.PI * 2);
-            ctx.fill();
-          },
+        pushPerson(2.45, 0.18, 1.35, 1.24, "#52525B", "#3F3F46", {
+          cane: true,
+          ringRadius: 0.68,
         });
       }
 
-      // Household Member 2: Schoolchild figure with distinct bright backpack + shield ring
       if (curReq.householdMembers.schoolChild) {
-        const cx = 4.95;
-        const cz = 1.85;
-        const cFeet = project(cx, 0.18, cz);
-        const cTop = project(cx, 0.84, cz);
-        const cHead = project(cx, 1.06, cz);
-        const bag = project(cx - 0.18, 0.64, cz - 0.1);
-        const childRing = circlePoints(0.62, 0.2, cx, cz, 24);
-        drawables.push({
-          depth: cFeet[2] + 0.48,
-          draw: () => {
-            drawPolygon(
-              childRing,
-              "rgba(245, 158, 11, 0.16)",
-              "rgba(217, 119, 6, 0.82)",
-              1.1
-            );
-            ctx.fillStyle = "#D97706";
-            ctx.beginPath();
-            ctx.arc(bag[0], bag[1], Math.max(2.2, scale * 0.15), 0, Math.PI * 2);
-            ctx.fill();
-            ctx.strokeStyle = "#18181B";
-            ctx.lineWidth = Math.max(1.9, scale * 0.1);
-            ctx.lineCap = "round";
-            ctx.beginPath();
-            ctx.moveTo(cFeet[0], cFeet[1]);
-            ctx.lineTo(cTop[0], cTop[1]);
-            ctx.stroke();
-            ctx.fillStyle = "#18181B";
-            ctx.beginPath();
-            ctx.arc(cHead[0], cHead[1], Math.max(2.3, scale * 0.16), 0, Math.PI * 2);
-            ctx.fill();
-          },
+        pushPerson(4.95, 0.18, 1.85, 0.96, "#0F766E", "#18181B", {
+          backpack: true,
+          ringRadius: 0.62,
+          ringStroke: "rgba(217, 119, 6, 0.85)",
         });
       }
 
-      // Walk-Cycle Traveler inside courtyard path (only when walk_cycle is active)
       if (curReq.commuteMode === "walk_cycle") {
-        const wx = 3.65;
-        const wz = 3.3;
-        const wFeet = project(wx, 0.18, wz);
-        const wTop = project(wx, 1.12, wz);
-        const wHead = project(wx, 1.38, wz);
-        const walkRing = circlePoints(0.88, 0.2, wx, wz, 24);
-        drawables.push({
-          depth: wFeet[2] + 0.5,
-          draw: () => {
-            drawPolygon(
-              walkRing,
-              zoneRgba(0.18),
-              curLevers.commuteShield ? "rgba(15, 118, 110, 0.9)" : zoneRgba(0.9),
-              1.4
-            );
-            ctx.strokeStyle = "#18181B";
-            ctx.lineWidth = Math.max(2.1, scale * 0.12);
-            ctx.lineCap = "round";
-            ctx.beginPath();
-            ctx.moveTo(wFeet[0], wFeet[1]);
-            ctx.lineTo(wTop[0], wTop[1]);
-            ctx.stroke();
-            ctx.fillStyle = "#18181B";
-            ctx.beginPath();
-            ctx.arc(wHead[0], wHead[1], Math.max(2.6, scale * 0.19), 0, Math.PI * 2);
-            ctx.fill();
-          },
+        pushPerson(3.65, 0.18, 3.3, 1.28, "#0F766E", "#18181B", {
+          ringRadius: 0.88,
+          ringStroke: curLevers.commuteShield ? "rgba(15, 118, 110, 0.92)" : zoneRgba(0.92),
         });
       }
 
-      // Outside Road & Transit Vehicles reacting directly to commuteMode
+      // Contoured Outside Vehicles reacting to commuteMode
       const roadX = reducedMotion ? 0.4 : Math.sin(elapsed * 0.42) * 4.5;
       if (curReq.commuteMode === "two_wheeler_auto") {
-        // Open Auto-Rickshaw / Two-Wheeler on smog highway with visible rider + exhaust plume
-        pushBox(roadX - 0.85, roadX + 0.85, 0.08, 0.88, 8.05, 9.05, AUTO_PALETTE, "#14532D", {
+        pushBox(roadX - 0.85, roadX + 0.85, 0.14, 0.52, 8.05, 9.05, AUTO_CHASSIS_PALETTE, "#854D0E", {
           depthBias: 0.6,
         });
-        const riderHead = project(roadX + 0.2, 1.05, 8.55);
+        pushBox(roadX - 0.55, roadX + 0.6, 0.52, 1.1, 8.12, 8.98, AUTO_HOOD_PALETTE, "#14532D", {
+          depthBias: 0.68,
+        });
+        const w1 = project(roadX - 0.55, 0.16, 9.06);
+        const w2 = project(roadX + 0.55, 0.16, 9.06);
+        const headGlow = project(roadX + 0.9, 0.35, 8.55);
         const exhaust = project(roadX - 1.0, 0.3, 8.55);
         drawables.push({
-          depth: exhaust[2] + 0.65,
+          depth: exhaust[2] + 0.72,
           draw: () => {
-            ctx.fillStyle = "#18181B";
-            ctx.beginPath();
-            ctx.arc(riderHead[0], riderHead[1], Math.max(2.5, scale * 0.17), 0, Math.PI * 2);
-            ctx.fill();
-            if (curLevers.commuteShield) {
-              ctx.strokeStyle = "#0F766E";
-              ctx.lineWidth = 1.6;
+            pushVehicleShadow(roadX, 8.55, 1.2, 0.75);
+            for (const w of [w1, w2]) {
+              ctx.fillStyle = "#18181B";
               ctx.beginPath();
-              ctx.arc(riderHead[0], riderHead[1], Math.max(4.5, scale * 0.32), 0, Math.PI * 2);
-              ctx.stroke();
+              ctx.arc(w[0], w[1], Math.max(2.6, scale * 0.17), 0, Math.PI * 2);
+              ctx.fill();
             }
+            ctx.fillStyle = "rgba(250, 204, 21, 0.45)";
+            ctx.beginPath();
+            ctx.arc(headGlow[0], headGlow[1], scale * 0.25, 0, Math.PI * 2);
+            ctx.fill();
             for (let s = 0; s < 5; s++) {
               const frac = (elapsed * 1.4 + s * 0.2) % 1;
               ctx.fillStyle = smogRgba((1 - frac) * (0.45 + 0.35 * anim.naqiNorm));
@@ -1167,27 +1206,34 @@ export function AtmosphericDome3D(props: AtmosphericDome3DProps) {
           },
         });
       } else if (curReq.commuteMode === "car_recirculate") {
-        // Enclosed AC Sedan + tinted cabin roof + cool cyan recirculation shield bubble
-        pushBox(roadX - 1.15, roadX + 1.15, 0.08, 0.68, 7.95, 9.15, CAR_PALETTE, "#334155", {
+        pushBox(roadX - 1.15, roadX + 1.15, 0.15, 0.62, 7.95, 9.15, CAR_PALETTE, "#334155", {
           depthBias: 0.6,
         });
-        pushBox(roadX - 0.6, roadX + 0.65, 0.68, 1.08, 8.05, 9.05, PURIFIER_PALETTE, "#0F766E", {
+        pushBox(roadX - 0.65, roadX + 0.6, 0.62, 1.06, 8.05, 9.05, PURIFIER_PALETTE, "#0F766E", {
           depthBias: 0.68,
         });
-        const bubbleRing = circlePoints(1.7, 0.12, roadX, 8.55, 28);
+        const w1 = project(roadX - 0.72, 0.16, 9.16);
+        const w2 = project(roadX + 0.72, 0.16, 9.16);
+        const bubbleRing = circlePoints(1.75, 0.12, roadX, 8.55, 28);
         drawables.push({
           depth: project(roadX, 0.5, 8.55)[2] + 0.8,
           draw: () => {
+            pushVehicleShadow(roadX, 8.55, 1.45, 0.85);
+            for (const w of [w1, w2]) {
+              ctx.fillStyle = "#18181B";
+              ctx.beginPath();
+              ctx.arc(w[0], w[1], Math.max(2.8, scale * 0.18), 0, Math.PI * 2);
+              ctx.fill();
+            }
             drawPolygon(
               bubbleRing,
-              "rgba(15, 118, 110, 0.16)",
+              "rgba(15, 118, 110, 0.14)",
               "rgba(15, 118, 110, 0.9)",
               1.45
             );
           },
         });
       } else if (curReq.commuteMode === "metro_ac_bus") {
-        // Elevated transit track viaduct + AC Metro coach
         pushBox(-8.6, 8.6, 1.38, 1.62, 10.65, 11.65, OUTER_TOWER_PALETTE, "#94A3B8", {
           depthBias: 0.3,
         });
@@ -1209,7 +1255,7 @@ export function AtmosphericDome3D(props: AtmosphericDome3DProps) {
         );
       }
 
-      // Active Floating Location Beacon tracking the user's selected mode in 3D space
+      // Active Floating Location Beacon
       const pinBase = project(anim.locX, anim.locY - 0.65, anim.locZ);
       const pinFloatY = reducedMotion ? 0 : Math.sin(elapsed * 3.2) * 0.12;
       const pinCenter = project(anim.locX, anim.locY + 0.28 + pinFloatY, anim.locZ);
@@ -1217,7 +1263,6 @@ export function AtmosphericDome3D(props: AtmosphericDome3DProps) {
       drawables.push({
         depth: Math.max(pinBase[2], pinCenter[2]) + 4.0,
         draw: () => {
-          // Tether line down to target
           ctx.setLineDash([3, 3]);
           ctx.strokeStyle = zoneRgba(0.85);
           ctx.lineWidth = 1.4;
@@ -1227,7 +1272,6 @@ export function AtmosphericDome3D(props: AtmosphericDome3DProps) {
           ctx.stroke();
           ctx.setLineDash([]);
 
-          // Pin diamond / badge
           const pinW = Math.max(66, pinLabelText.length * 6.8 + 16);
           const pinH = 20;
           const pxLeft = pinCenter[0] - pinW / 2;
@@ -1255,8 +1299,8 @@ export function AtmosphericDome3D(props: AtmosphericDome3DProps) {
         },
       });
 
-      // Exterior ambient smog + wind particles deflected smoothly around dome
-      const windStep = current.windSpeedKmh * 0.18;
+      // Exterior ambient smog + wind streaks deflected smoothly around dome
+      const windStep = targetWind * 0.18;
       const modeOutsideBoost =
         curReq.commuteMode === "two_wheeler_auto" ? 1.08 : 1.0;
       const activeOutsideCount = clamp(
@@ -1373,7 +1417,7 @@ export function AtmosphericDome3D(props: AtmosphericDome3DProps) {
       drawables.sort((a, b) => a.depth - b.depth);
       for (const item of drawables) item.draw();
 
-      // Thermal inversion lid quad with circular dome hole cutout
+      // Thermal inversion lid quad with circular dome cutout
       const lidHalf = 13.4;
       const lidQuad = [
         project(-lidHalf, anim.lidY, -lidHalf),
@@ -1410,30 +1454,46 @@ export function AtmosphericDome3D(props: AtmosphericDome3DProps) {
       drawPolygon(lidQuad, null, smogRgba(0.28 + anim.lidOpacity * 1.9), 1.05);
       ctx.setLineDash([]);
 
-      // Front geodesic dome triangles
-      for (const { tri } of frontTriangles) {
-        const p0 = projectedDome[tri[0]];
-        const p1 = projectedDome[tri[1]];
-        const p2 = projectedDome[tri[2]];
-        const triScreenR = Math.hypot(
-          (p0[0] + p1[0] + p2[0]) / 3 - domeScreenCenter[0],
-          (p0[1] + p1[1] + p2[1]) / 3 - domeScreenCenter[1]
-        );
-        const rimFactor = clamp(triScreenR / Math.max(DOME_RADIUS * scale, 1), 0.1, 1);
-        drawPolygon(
-          [p0, p1, p2],
-          `rgba(15, 118, 110, ${0.015 + 0.045 * rimFactor})`,
-          `rgba(15, 118, 110, ${0.24 + 0.2 * rimFactor})`,
-          0.85
-        );
-      }
+      // Glass Pavilion Front Shell: smooth radial glass fill + upper-left specular highlight
+      const domeTop = project(0, DOME_RADIUS * domeBreath, DOME_CENTER_Z);
+      const baseRing = circlePoints(DOME_RADIUS * domeBreath, 0.03, 0, DOME_CENTER_Z, 64);
+      const domeScreenR = Math.hypot(baseRing[0][0] - domeScreenCenter[0], baseRing[0][1] - domeScreenCenter[1]);
+      const domeHeightScreen = Math.abs(baseRing[16][1] - domeTop[1]);
+
+      const glassFill = ctx.createRadialGradient(
+        domeScreenCenter[0] - domeScreenR * 0.38,
+        domeTop[1] + domeHeightScreen * 0.25,
+        domeScreenR * 0.08,
+        domeScreenCenter[0],
+        domeScreenCenter[1],
+        Math.max(domeScreenR * 1.05, 10)
+      );
+      glassFill.addColorStop(0, "rgba(255, 255, 255, 0.24)");
+      glassFill.addColorStop(0.55, "rgba(15, 118, 110, 0.04)");
+      glassFill.addColorStop(1, "rgba(15, 118, 110, 0.14)");
+
+      ctx.beginPath();
+      ctx.ellipse(
+        domeScreenCenter[0],
+        project(0, 0, DOME_CENTER_Z)[1],
+        Math.max(8, domeScreenR),
+        Math.max(8, Math.abs(project(0, 0, DOME_CENTER_Z)[1] - domeTop[1])),
+        0,
+        Math.PI,
+        0
+      );
+      ctx.closePath();
+      ctx.fillStyle = glassFill;
+      ctx.fill();
+
+      drawDomeArcRibs(false);
 
       // Glowing dome base perimeter ring
       drawPolygon(
-        circlePoints(DOME_RADIUS, 0.03, 0, DOME_CENTER_Z),
+        baseRing,
         null,
         `rgba(15, 118, 110, ${0.65 + 0.2 * anim.purifierMix})`,
-        1.7
+        1.75
       );
     };
 
@@ -1517,13 +1577,13 @@ export function AtmosphericDome3D(props: AtmosphericDome3DProps) {
           ref={canvasRef}
           className="absolute inset-0 h-full w-full"
           role="img"
-          aria-label={`3D atmospheric view of ${city} (City AQI ${naqi}) in ${zone.zoneLabel} mode. Zone PM2.5 ${zone.zonePm25} micrograms per cubic meter, Zone AQI ${zone.zoneNaqi}, inversion risk ${inversionRisk}, wind ${windSpeedKmh} kilometres per hour.`}
+          aria-label={`3D atmospheric view of ${city} (City AQI ${activeNaqi}) in ${zone.zoneLabel} mode. Zone PM2.5 ${zone.zonePm25} micrograms per cubic meter, Zone AQI ${zone.zoneNaqi}, inversion risk ${activeRisk}, wind ${inspectedHour?.windSpeedKmh ?? windSpeedKmh} kilometres per hour.`}
         />
       )}
 
-      {/* Top HUD Bar: Active Zone PM2.5 + Inversion Lid */}
+      {/* Top HUD Bar */}
       <div className="pointer-events-none absolute inset-x-2.5 top-2.5 sm:inset-x-3 sm:top-3 flex flex-wrap items-center justify-between gap-1.5">
-        <div className="flex items-center gap-1.5 sm:gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 px-2.5 py-1 sm:px-3 sm:py-1.5 text-[11px] sm:text-xs text-[var(--text-primary)]">
+        <div className="flex items-center gap-1.5 sm:gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)]/92 backdrop-blur-sm px-2.5 py-1 sm:px-3 sm:py-1.5 text-[11px] sm:text-xs text-[var(--text-primary)]">
           <ModeIcon mode={request.commuteMode} colorHex={zone.zoneColorHex} />
           <span className="font-medium whitespace-nowrap">{zone.zoneLabel}</span>
           <span className="h-3 w-px bg-[var(--border-subtle)]" />
@@ -1533,32 +1593,43 @@ export function AtmosphericDome3D(props: AtmosphericDome3DProps) {
               className="font-mono font-semibold"
               style={{ color: zone.zoneColorHex }}
             >
-              {zone.zonePm25}
+              {inspectedHour ? inspectedHour.pm25 : zone.zonePm25}
             </span>
             {", "}AQI{" "}
             <span
               className="font-mono font-semibold"
-              style={{ color: zone.zoneColorHex }}
+              style={{ color: inspectedHour ? activeColorHex : zone.zoneColorHex }}
             >
-              {zone.zoneNaqi}
+              {inspectedHour ? inspectedHour.naqi : zone.zoneNaqi}
             </span>
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 px-2.5 py-1 sm:px-3 sm:py-1.5 text-[11px] sm:text-xs text-[var(--text-secondary)] tabular-nums">
-          <Layers className="h-3.5 w-3.5 shrink-0" style={{ color: colorHex }} aria-hidden="true" />
-          <span className="whitespace-nowrap">{LID_LABEL[inversionRisk]}</span>
+        <div className="flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)]/92 backdrop-blur-sm px-2.5 py-1 sm:px-3 sm:py-1.5 text-[11px] sm:text-xs text-[var(--text-secondary)] tabular-nums">
+          {inspectedHour ? (
+            <>
+              <Clock className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
+              <span className="font-medium text-[var(--accent-primary)] whitespace-nowrap">
+                {inspectedHour.hourLabel} Scrubber
+              </span>
+            </>
+          ) : (
+            <>
+              <Layers className="h-3.5 w-3.5 shrink-0" style={{ color: activeColorHex }} aria-hidden="true" />
+              <span className="whitespace-nowrap">{LID_LABEL[activeRisk]}</span>
+            </>
+          )}
         </div>
       </div>
 
-      {/* Bottom HUD Bar: Active Home Config + Dose Cut */}
+      {/* Bottom HUD Bar */}
       <div className="pointer-events-none absolute inset-x-2.5 bottom-2.5 sm:inset-x-3 sm:bottom-3 flex flex-wrap items-center justify-between gap-1.5">
-        <div className="hidden sm:flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 px-3 py-1.5 text-xs text-[var(--text-secondary)]">
+        <div className="hidden sm:flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)]/92 backdrop-blur-sm px-3 py-1.5 text-xs text-[var(--text-secondary)]">
           <Users className="h-3.5 w-3.5 text-[var(--accent-primary)] shrink-0" aria-hidden="true" />
           <span className="whitespace-nowrap">{configSummary}</span>
         </div>
 
-        <div className="ml-auto flex items-center gap-1.5 rounded-full border border-[var(--accent-primary)] bg-[var(--accent-surface)]/95 px-2.5 py-1 sm:px-3 sm:py-1.5 text-[11px] sm:text-xs font-medium text-[var(--accent-primary)] tabular-nums">
+        <div className="ml-auto flex items-center gap-1.5 rounded-full border border-[var(--accent-primary)] bg-[var(--accent-surface)]/92 backdrop-blur-sm px-2.5 py-1 sm:px-3 sm:py-1.5 text-[11px] sm:text-xs font-medium text-[var(--accent-primary)] tabular-nums">
           <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>Shield Active</span>
           <span className="font-mono font-semibold">-{doseCutPct}%</span>
