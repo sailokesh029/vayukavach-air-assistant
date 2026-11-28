@@ -1,24 +1,33 @@
 "use client";
 
 import { ShieldAlert, ShieldCheck, Sparkles } from "lucide-react";
+import type { PlanRequest } from "@/lib/schemas";
 import type { CityTelemetry } from "@/lib/telemetry";
-import type { ImpactSummary } from "@/lib/impactModel";
+import {
+  computeActiveZoneExposure,
+  type ActiveLevers,
+  type ImpactSummary,
+} from "@/lib/impactModel";
 import { AtmosphericDome3D } from "./AtmosphericDome3D";
 
 interface AtmosphericHero3DProps {
   telemetry: CityTelemetry;
   impact: ImpactSummary;
-  hasPurifier: boolean;
+  request: PlanRequest;
+  activeLevers: ActiveLevers;
   isAiRefining?: boolean;
 }
 
 export function AtmosphericHero3D({
   telemetry,
   impact,
-  hasPurifier,
+  request,
+  activeLevers,
   isAiRefining = false,
 }: AtmosphericHero3DProps) {
   const { cpcb, inversion, safeWindow, current } = telemetry;
+  const { hasPurifier } = request;
+  const zone = computeActiveZoneExposure(telemetry, request, activeLevers);
 
   // Radial CPCB gauge geometry (116x116 viewBox, radius 46)
   const radius = 46;
@@ -60,6 +69,10 @@ export function AtmosphericHero3D({
                   CPCB Health Advisory
                 </span>
               )}
+
+              <span className="inline-flex items-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)]">
+                {hasPurifier ? "Purifier + Seal" : "Zero-Equipment"}
+              </span>
 
               {isAiRefining && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-surface)] px-2.5 py-1 text-xs font-medium text-[var(--accent-primary)]">
@@ -150,9 +163,15 @@ export function AtmosphericHero3D({
                 </p>
               </div>
               <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2.5">
-                <p className="text-xs text-[var(--text-secondary)]">Home Mode</p>
-                <p className="mt-0.5 text-sm font-semibold text-[var(--text-primary)] whitespace-nowrap">
-                  {hasPurifier ? "Purifier + Seal" : "Zero-Equipment"}
+                <p className="text-xs text-[var(--text-secondary)]">Your Zone AQI</p>
+                <p
+                  className="mt-0.5 text-sm font-bold tabular-nums whitespace-nowrap"
+                  style={{ color: zone.zoneColorHex }}
+                >
+                  <span className="font-mono">{zone.zoneNaqi}</span> ·{" "}
+                  <span className="text-[var(--text-primary)] font-semibold">
+                    {zone.shortModeLabel}
+                  </span>
                 </p>
               </div>
             </div>
@@ -169,8 +188,10 @@ export function AtmosphericHero3D({
             inversionRisk={inversion.riskLevel}
             protectedDoseUg={impact.protectedDailyInhaledUg}
             baselineDoseUg={impact.baselineDailyInhaledUg}
-            hasPurifier={hasPurifier}
             colorHex={cpcb.colorHex}
+            request={request}
+            activeLevers={activeLevers}
+            zone={zone}
           />
         </div>
       </div>

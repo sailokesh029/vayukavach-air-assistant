@@ -89,6 +89,48 @@ export function VayuKavachDashboard({
 
   const abortRef = useRef<AbortController | null>(null);
   const cacheRef = useRef<Map<string, PlanApiResponse>>(new Map());
+  const telemetryCacheRef = useRef<Map<string, CityTelemetry>>(new Map());
+
+  const recordTelemetryCache = (cityKey: string, telemetry: CityTelemetry) => {
+    telemetryCacheRef.current.set(cityKey.trim().toLowerCase(), telemetry);
+    telemetryCacheRef.current.set(telemetry.city.trim().toLowerCase(), telemetry);
+    telemetryCacheRef.current.set(
+      telemetry.resolvedName.trim().toLowerCase(),
+      telemetry
+    );
+  };
+
+  const runAiPlanOnly = (payload: PlanRequest, key: string) => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    setIsTelemetryLoading(false);
+    setIsAiRefining(true);
+    setErrorMsg(null);
+
+    postJsonApi("/api/plan", payload, controller.signal)
+      .then((aiRes) => {
+        if (controller.signal.aborted) return;
+        recordTelemetryCache(payload.city, aiRes.telemetry);
+        cacheRef.current.set(key, aiRes);
+        setData(aiRes);
+        setErrorMsg(null);
+      })
+      .catch((err: unknown) => {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        setErrorMsg(
+          err instanceof Error
+            ? err.message
+            : "Unable to reach VayuKavach backend. Check your connection and retry."
+        );
+      })
+      .finally(() => {
+        if (abortRef.current === controller) {
+          setIsAiRefining(false);
+        }
+      });
+  };
 
   const runDualStageFetch = (payload: PlanRequest, key: string) => {
     abortRef.current?.abort();
@@ -105,6 +147,7 @@ export function VayuKavachDashboard({
     postJsonApi("/api/telemetry", payload, controller.signal)
       .then((fastRes) => {
         if (controller.signal.aborted || aiResolved) return;
+        recordTelemetryCache(payload.city, fastRes.telemetry);
         setSubmittedRequest(payload);
         setData(fastRes);
       })
@@ -123,6 +166,7 @@ export function VayuKavachDashboard({
       .then((aiRes) => {
         if (controller.signal.aborted) return;
         aiResolved = true;
+        recordTelemetryCache(payload.city, aiRes.telemetry);
         cacheRef.current.set(key, aiRes);
         setSubmittedRequest(payload);
         setData(aiRes);
@@ -153,6 +197,7 @@ export function VayuKavachDashboard({
     postJsonApi("/api/telemetry", DEFAULT_PRESET.payload, controller.signal)
       .then((fastRes) => {
         if (controller.signal.aborted || aiDone) return;
+        recordTelemetryCache(DEFAULT_PRESET.payload.city, fastRes.telemetry);
         setData(fastRes);
       })
       .catch(() => {
@@ -163,6 +208,7 @@ export function VayuKavachDashboard({
       .then((aiRes) => {
         if (controller.signal.aborted) return;
         aiDone = true;
+        recordTelemetryCache(DEFAULT_PRESET.payload.city, aiRes.telemetry);
         cacheRef.current.set(defaultKey, aiRes);
         setData(aiRes);
       })
@@ -185,7 +231,7 @@ export function VayuKavachDashboard({
     };
   }, []);
 
-  const loadOrFetchPlan = (payload: PlanRequest) => {
+  const loadOrFetchPlan = (payload: PlanRequest, nextLevers = activeLevers) => {
     const key = JSON.stringify(payload);
     const cached = cacheRef.current.get(key);
     if (cached) {
@@ -198,21 +244,43 @@ export function VayuKavachDashboard({
       return;
     }
 
+    const normCity = payload.city.trim().toLowerCase();
+    const cachedTelemetry =
+      telemetryCacheRef.current.get(normCity) ??
+      (normCity === data.telemetry.city.trim().toLowerCase() ||
+      normCity === data.telemetry.resolvedName.trim().toLowerCase()
+        ? data.telemetry
+        : undefined);
+
+    if (cachedTelemetry) {
+      // Update household impact and 3D scene immediately at 0ms without re-fetching city weather
+      setSubmittedRequest(payload);
+      setData((prev) => ({
+        ...prev,
+        telemetry: cachedTelemetry,
+        impact: computeImpactSummary(cachedTelemetry, payload, nextLevers),
+      }));
+      runAiPlanOnly(payload, key);
+      return;
+    }
+
     runDualStageFetch(payload, key);
   };
 
   const handleSelectPreset = (preset: HouseholdPreset) => {
     setActivePresetId(preset.id);
     setFormState(preset.payload);
+    setSubmittedRequest(preset.payload);
     setActiveLevers(DEFAULT_ACTIVE_LEVERS);
-    loadOrFetchPlan(preset.payload);
+    loadOrFetchPlan(preset.payload, DEFAULT_ACTIVE_LEVERS);
   };
 
   const handleChangeForm = (next: PlanRequest, immediate = false) => {
     setActivePresetId("custom");
     setFormState(next);
     if (immediate) {
-      loadOrFetchPlan(next);
+      setSubmittedRequest(next);
+      loadOrFetchPlan(next, activeLevers);
     }
   };
 
@@ -325,7 +393,8 @@ export function VayuKavachDashboard({
           <AtmosphericHero3D
             telemetry={data.telemetry}
             impact={liveImpact}
-            hasPurifier={submittedRequest.hasPurifier}
+            request={submittedRequest}
+            activeLevers={activeLevers}
             isAiRefining={isAiRefining}
           />
 

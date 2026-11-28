@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  computeActiveZoneExposure,
   computeHourlyDoseComparison,
   computeImpactSummary,
   DEFAULT_ACTIVE_LEVERS,
@@ -85,5 +86,48 @@ describe("Impact Math Engine (4-Microenvironment Dose, Berkeley Earth & CO2e)", 
       }
     );
     expect(wfhImpact.weeklyCo2eSavedKg).toBe(0);
+  });
+
+  it("updates active zone exposure and AQI across commute modes, induction, agarbatti, and purifier", () => {
+    const telemetry = buildCalibratedFallbackTelemetry("Delhi", "unit-test");
+    const base = HOUSEHOLD_PRESETS[0].payload;
+
+    const twoWheelerZone = computeActiveZoneExposure(
+      telemetry,
+      base,
+      DEFAULT_ACTIVE_LEVERS
+    );
+    const acCarZone = computeActiveZoneExposure(
+      telemetry,
+      { ...base, commuteMode: "car_recirculate" },
+      DEFAULT_ACTIVE_LEVERS
+    );
+    const wfhLpgZone = computeActiveZoneExposure(
+      telemetry,
+      { ...base, commuteMode: "wfh" },
+      DEFAULT_ACTIVE_LEVERS
+    );
+    const wfhCleanZone = computeActiveZoneExposure(
+      telemetry,
+      {
+        ...base,
+        commuteMode: "wfh",
+        cookingFuel: "electric_induction",
+        usesIncenseOrCoils: false,
+        hasPurifier: true,
+        householdMembers: {
+          elderOrRespiratory: true,
+          schoolChild: true,
+          adultCommuter: false,
+        },
+      },
+      DEFAULT_ACTIVE_LEVERS
+    );
+
+    expect(twoWheelerZone.zonePm25).toBeGreaterThan(acCarZone.zonePm25);
+    expect(twoWheelerZone.zoneNaqi).toBeGreaterThan(wfhLpgZone.zoneNaqi);
+    expect(wfhCleanZone.indoorPm25).toBeLessThan(wfhLpgZone.indoorPm25);
+    expect(wfhCleanZone.zoneNaqi).toBeLessThan(wfhLpgZone.zoneNaqi);
+    expect(wfhCleanZone.memberCount).toBe(2);
   });
 });
