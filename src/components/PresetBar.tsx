@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   ChevronDown,
   ChevronUp,
@@ -16,6 +16,7 @@ import {
   type HouseholdPreset,
   type PlanRequest,
 } from "@/lib/schemas";
+import { useSlidingPillIndicator } from "./MotionPrimitives";
 
 interface PresetBarProps {
   activePresetId: HouseholdPreset["id"] | "custom";
@@ -57,6 +58,14 @@ export function PresetBar({
   onSubmitPlan,
 }: PresetBarProps) {
   const [customizeOpen, setCustomizeOpen] = useState(false);
+  const cityTrackRef = useRef<HTMLDivElement | null>(null);
+  const cityPillRef = useRef<HTMLSpanElement | null>(null);
+
+  useSlidingPillIndicator(
+    activePresetId === "custom" ? null : activePresetId,
+    cityTrackRef,
+    cityPillRef
+  );
 
   const toggleMember = (
     key: "elderOrRespiratory" | "schoolChild" | "adultCommuter"
@@ -95,29 +104,40 @@ export function PresetBar({
     >
       <div className="mx-auto max-w-[1360px] px-4 py-2.5 sm:px-6 lg:px-8">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
-          {/* Sleek Borderless Segmented City Bar */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-xs font-medium text-[var(--text-secondary)] mr-1">
+          {/* Sleek Borderless Segmented City Bar with GPU Sliding Pill */}
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-medium text-[var(--text-secondary)]">
               City
             </span>
-            {HOUSEHOLD_PRESETS.map((preset) => {
-              const isActive = activePresetId === preset.id;
-              return (
-                <button
-                  key={preset.id}
-                  type="button"
-                  onClick={() => onSelectPreset(preset)}
-                  className={`vk-btn vk-focusable inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap ${
-                    isActive
-                      ? "bg-[var(--text-primary)] text-[var(--bg-surface)]"
-                      : "bg-[var(--bg-muted)]/75 text-[var(--text-primary)] hover:bg-[var(--bg-muted)]"
-                  }`}
-                >
-                  <MapPin className="h-3 w-3" aria-hidden="true" />
-                  {preset.label}
-                </button>
-              );
-            })}
+            <div
+              ref={cityTrackRef}
+              className="relative inline-flex flex-wrap items-center gap-1 rounded-full bg-[var(--bg-muted)]/75 p-1"
+            >
+              <span
+                ref={cityPillRef}
+                aria-hidden="true"
+                className="vk-sliding-pill pointer-events-none absolute top-0 left-0 z-0 rounded-full bg-[var(--text-primary)] opacity-0"
+              />
+              {HOUSEHOLD_PRESETS.map((preset) => {
+                const isActive = activePresetId === preset.id;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    data-tab-key={preset.id}
+                    onClick={() => onSelectPreset(preset)}
+                    className={`vk-btn vk-focusable relative z-10 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold whitespace-nowrap ${
+                      isActive
+                        ? "text-[var(--bg-surface)]"
+                        : "text-[var(--text-primary)] hover:opacity-80"
+                    }`}
+                  >
+                    <MapPin className="h-3 w-3" aria-hidden="true" />
+                    {preset.label}
+                  </button>
+                );
+              })}
+            </div>
 
             <button
               type="button"

@@ -26,6 +26,7 @@ import { WhatIfSimulator } from "@/components/WhatIfSimulator";
 import { ActionChecklist } from "@/components/ActionChecklist";
 import { FollowUpCard } from "@/components/FollowUpCard";
 import { AuditDrawer } from "@/components/AuditDrawer";
+import { DoseCompareSlider, ScrollProgressBar } from "@/components/MotionPrimitives";
 
 export interface PlanApiResponse {
   telemetry: CityTelemetry;
@@ -423,6 +424,7 @@ export function VayuKavachDashboard({
                   : "Deterministic Shield Active"}
             </span>
           </div>
+          <ScrollProgressBar />
         </header>
 
         <main className="w-full">
@@ -484,6 +486,15 @@ export function VayuKavachDashboard({
                   Toggle daily habits on the right to see your exposure drop live
                 </span>
               </div>
+
+              <DoseCompareSlider
+                baselineUg={liveImpact.baselineDailyInhaledUg}
+                protectedUg={liveImpact.protectedDailyInhaledUg}
+                baselineCigs={liveImpact.baselineCigarettesPerDay}
+                protectedCigs={liveImpact.protectedCigarettesPerDay}
+                reductionPct={liveImpact.doseReductionPct}
+                city={data.telemetry.resolvedName}
+              />
 
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
                 <div className="lg:col-span-7 min-w-0">

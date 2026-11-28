@@ -30,6 +30,8 @@
   --dot-pattern-ink: rgba(24, 24, 27, 0.08);
   --spot-highlight: rgba(15, 118, 110, 0.065);
   --beam-highlight: rgba(15, 118, 110, 0.42);
+  --danger-tint-soft: rgba(220, 38, 38, 0.09);
+  --accent-tint-soft: rgba(15, 118, 110, 0.11);
   --scroll-y: 0;
   --tilt-x: 0deg;
   --tilt-y: 0deg;
@@ -283,13 +285,59 @@ body {
   animation: vkDrawerOpen 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+.vk-sliding-pill {
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 180ms ease;
+  will-change: transform;
+}
+
+@keyframes vkStaggerUp {
+  from {
+    opacity: 0.92;
+    transform: translate3d(0, 14px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.vk-stagger-in .vk-stagger-item {
+  animation: vkStaggerUp 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--stagger-idx, 0) * 60ms);
+}
+
+@keyframes vkWordFlip {
+  from {
+    opacity: 0.85;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.vk-word-flip {
+  animation: vkWordFlip 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.vk-compare-danger {
+  background: linear-gradient(90deg, var(--danger-tint-soft) 0%, var(--bg-surface) 100%);
+}
+
+.vk-compare-safe {
+  background: linear-gradient(90deg, var(--accent-tint-soft) 0%, var(--bg-surface) 100%);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .vk-card-lift,
   .vk-btn,
   .vk-3d-stage,
   .vk-3d-plane-mid,
   .vk-gauge-arc,
-  .vk-spotlight::after {
+  .vk-spotlight::after,
+  .vk-sliding-pill {
     transition: none;
   }
 
@@ -299,7 +347,9 @@ body {
   .vk-logo-stream,
   .vk-logo-stream-delay,
   .vk-beam-shell::before,
-  .vk-drawer-reveal {
+  .vk-drawer-reveal,
+  .vk-stagger-in .vk-stagger-item,
+  .vk-word-flip {
     animation: none;
   }
 

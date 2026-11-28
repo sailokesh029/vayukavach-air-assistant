@@ -9,7 +9,7 @@ import {
   type ImpactSummary,
 } from "@/lib/impactModel";
 import { AtmosphericDome3D } from "./AtmosphericDome3D";
-import { AnimatedNumber } from "./MotionPrimitives";
+import { AnimatedNumber, HeroFocusFlip } from "./MotionPrimitives";
 
 interface AtmosphericHero3DProps {
   telemetry: CityTelemetry;
@@ -87,6 +87,16 @@ export function AtmosphericHero3D({
               <h2 className="text-3xl sm:text-4xl font-bold tracking-[-0.025em] text-[var(--text-primary)] leading-[1.1]">
                 Daily smog shield for Indian families
               </h2>
+              <HeroFocusFlip
+                phrases={[
+                  `Safe Walk (${safeWindow.startLabel} to ${safeWindow.endLabel})`,
+                  `Zone: ${zone.zoneLabel}`,
+                  hasPurifier ? "Room Purifier + Draft Seal" : "Zero-Equipment Door Seal",
+                  inversion.riskLevel === "HIGH"
+                    ? "High Morning Smog Trap"
+                    : `${inversion.windSpeedKmh} km/h Wind Clearing`,
+                ]}
+              />
               <p className="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed max-w-lg">
                 Pinpoint safe outdoor hours, simulate your home and commute exposure live, and cut inhaled PM2.5 without buying expensive gear.
               </p>

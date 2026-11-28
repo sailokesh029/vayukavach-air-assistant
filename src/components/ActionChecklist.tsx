@@ -1,10 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState, type CSSProperties } from "react";
 import { CheckSquare, Home, Leaf, Sparkles, Users } from "lucide-react";
 import type { GeminiPlan } from "@/lib/schemas";
 import type { GeminiAuditMetadata } from "@/lib/gemini";
-import { AiSyncStepper, SpotlightContainer } from "./MotionPrimitives";
+import {
+  AiSyncStepper,
+  SpotlightContainer,
+  useSlidingPillIndicator,
+} from "./MotionPrimitives";
 
 interface ActionChecklistProps {
   plan: GeminiPlan;
@@ -42,6 +46,10 @@ export function ActionChecklist({
 }: ActionChecklistProps) {
   const [activeTab, setActiveTab] = useState<PlanTab>("routine");
   const [completedIndices, setCompletedIndices] = useState<number[]>([]);
+  const tabTrackRef = useRef<HTMLDivElement | null>(null);
+  const tabPillRef = useRef<HTMLSpanElement | null>(null);
+
+  useSlidingPillIndicator(activeTab, tabTrackRef, tabPillRef);
 
   const toggleItem = (idx: number) => {
     setCompletedIndices((prev) =>
@@ -81,9 +89,8 @@ export function ActionChecklist({
         )}
       </div>
 
-      {/* Asymmetric 4/8 Editorial Split Workspace (No Giant Outer Wrapper Box) */}
+      {/* Asymmetric 4/8 Editorial Split Workspace with Sliding Pill Nav */}
       <div className="grid grid-cols-1 gap-7 lg:grid-cols-12 lg:items-start">
-        {/* Left 4 Columns: Verdict Statement, View Switcher & Eco Swap */}
         <div className="lg:col-span-4 space-y-5 min-w-0">
           <div className="border-l-2 border-[var(--accent-primary)] pl-4 space-y-2">
             <p className="text-base font-semibold text-[var(--text-primary)] leading-snug">
@@ -95,19 +102,27 @@ export function ActionChecklist({
           </div>
 
           <div
+            ref={tabTrackRef}
             role="tablist"
             aria-label="Action plan views"
-            className="flex flex-wrap lg:flex-col gap-1.5"
+            className="relative flex flex-wrap lg:flex-col gap-1 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1.5"
           >
+            <span
+              ref={tabPillRef}
+              aria-hidden="true"
+              className="vk-sliding-pill pointer-events-none absolute top-0 left-0 z-0 rounded-xl bg-[var(--text-primary)] opacity-0"
+            />
+
             <button
               type="button"
               role="tab"
+              data-tab-key="routine"
               aria-selected={activeTab === "routine"}
               onClick={() => setActiveTab("routine")}
-              className={`vk-btn vk-focusable inline-flex items-center justify-between gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold whitespace-nowrap ${
+              className={`vk-btn vk-focusable relative z-10 inline-flex items-center justify-between gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold whitespace-nowrap ${
                 activeTab === "routine"
-                  ? "bg-[var(--text-primary)] text-[var(--bg-surface)]"
-                  : "bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)]"
+                  ? "text-[var(--bg-surface)]"
+                  : "text-[var(--text-primary)] hover:opacity-80"
               }`}
             >
               <span className="inline-flex items-center gap-2">
@@ -122,12 +137,13 @@ export function ActionChecklist({
             <button
               type="button"
               role="tab"
+              data-tab-key="family"
               aria-selected={activeTab === "family"}
               onClick={() => setActiveTab("family")}
-              className={`vk-btn vk-focusable inline-flex items-center justify-between gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold whitespace-nowrap ${
+              className={`vk-btn vk-focusable relative z-10 inline-flex items-center justify-between gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold whitespace-nowrap ${
                 activeTab === "family"
-                  ? "bg-[var(--text-primary)] text-[var(--bg-surface)]"
-                  : "bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)]"
+                  ? "text-[var(--bg-surface)]"
+                  : "text-[var(--text-primary)] hover:opacity-80"
               }`}
             >
               <span className="inline-flex items-center gap-2">
@@ -142,12 +158,13 @@ export function ActionChecklist({
             <button
               type="button"
               role="tab"
+              data-tab-key="rooms"
               aria-selected={activeTab === "rooms"}
               onClick={() => setActiveTab("rooms")}
-              className={`vk-btn vk-focusable inline-flex items-center justify-between gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold whitespace-nowrap ${
+              className={`vk-btn vk-focusable relative z-10 inline-flex items-center justify-between gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold whitespace-nowrap ${
                 activeTab === "rooms"
-                  ? "bg-[var(--text-primary)] text-[var(--bg-surface)]"
-                  : "bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)]"
+                  ? "text-[var(--bg-surface)]"
+                  : "text-[var(--text-primary)] hover:opacity-80"
               }`}
             >
               <span className="inline-flex items-center gap-2">
@@ -176,10 +193,10 @@ export function ActionChecklist({
           </div>
         </div>
 
-        {/* Right 8 Columns: Clean Hairline Schedule / Risk / Room Surface */}
+        {/* Right 8 Columns: Cascading Staggered Views (`Animated List` pattern) */}
         <SpotlightContainer className="lg:col-span-8 min-w-0 rounded-2xl">
           {activeTab === "routine" && (
-            <div role="tabpanel" className="vk-surface rounded-2xl overflow-hidden vk-drawer-reveal">
+            <div role="tabpanel" className="vk-surface rounded-2xl overflow-hidden vk-stagger-in">
               <div
                 role="progressbar"
                 aria-label="Daily checklist completion"
@@ -203,7 +220,8 @@ export function ActionChecklist({
                   return (
                     <label
                       key={`${block.timeWindow}-${idx}`}
-                      className={`vk-btn flex items-start gap-4 p-4 sm:p-5 cursor-pointer transition-colors ${
+                      style={{ "--stagger-idx": idx } as CSSProperties}
+                      className={`vk-stagger-item vk-btn flex items-start gap-4 p-4 sm:p-5 cursor-pointer transition-colors ${
                         checked
                           ? "bg-[var(--accent-surface)]/20 opacity-75"
                           : "hover:bg-[var(--bg-canvas)]/70"
@@ -253,14 +271,15 @@ export function ActionChecklist({
           {activeTab === "family" && (
             <div
               role="tabpanel"
-              className="vk-surface rounded-2xl divide-y divide-[var(--border-subtle)] overflow-hidden vk-drawer-reveal"
+              className="vk-surface rounded-2xl divide-y divide-[var(--border-subtle)] overflow-hidden vk-stagger-in"
             >
               {plan.familyDirectives.map((item, idx) => {
                 const risk = RISK_STYLES[item.riskLevel];
                 return (
                   <div
                     key={`${item.member}-${idx}`}
-                    className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3"
+                    style={{ "--stagger-idx": idx } as CSSProperties}
+                    className="vk-stagger-item p-5 sm:p-6 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3"
                   >
                     <div className="sm:w-56 shrink-0 space-y-1.5">
                       <h3 className="text-sm font-semibold text-[var(--text-primary)]">
@@ -285,12 +304,13 @@ export function ActionChecklist({
           {activeTab === "rooms" && (
             <div
               role="tabpanel"
-              className="vk-surface rounded-2xl grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:gap-px bg-[var(--border-subtle)] overflow-hidden vk-drawer-reveal"
+              className="vk-surface rounded-2xl grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:gap-px bg-[var(--border-subtle)] overflow-hidden vk-stagger-in"
             >
               {plan.roomHacks.map((hack, idx) => (
                 <div
                   key={`${hack.room}-${idx}`}
-                  className="bg-[var(--bg-surface)] p-5 sm:p-6"
+                  style={{ "--stagger-idx": idx } as CSSProperties}
+                  className="vk-stagger-item bg-[var(--bg-surface)] p-5 sm:p-6"
                 >
                   <h3 className="text-sm font-semibold text-[var(--text-primary)]">
                     {hack.room}
