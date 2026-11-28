@@ -269,6 +269,7 @@ export function VayuKavachDashboard({
                     stroke="var(--accent-primary)"
                     strokeWidth="1.8"
                     strokeLinecap="round"
+                    pathLength={1}
                     className="vk-logo-stream"
                   />
                   <path
@@ -276,7 +277,8 @@ export function VayuKavachDashboard({
                     stroke={data.telemetry.cpcb.colorHex}
                     strokeWidth="1.7"
                     strokeLinecap="round"
-                    className="vk-logo-stream"
+                    pathLength={1}
+                    className="vk-logo-stream-delay"
                   />
                 </svg>
               </div>
