@@ -53,17 +53,17 @@ export function ActionChecklist({
 
   return (
     <section
-      aria-label="Step 3: Personalized Household Action Plan"
+      aria-label="Step 4: Personalized Household Action Plan"
       className="space-y-3"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-base font-bold text-[var(--text-primary)]">
-            3. Your Family&apos;s Action Plan
+            4. Your Family&apos;s Daily Action Plan
           </h2>
           <p className="text-xs text-[var(--text-secondary)]">
             {hasPurifier
-              ? "Purifier-assisted schedule & indoor air timing"
+              ? "Purifier-assisted schedule and indoor air timing"
               : "Zero-equipment Indian home protocol (no air purifier needed)"}
           </p>
         </div>

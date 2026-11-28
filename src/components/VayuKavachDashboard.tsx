@@ -16,7 +16,7 @@ import {
   type ImpactSummary,
   type LeverKey,
 } from "@/lib/impactModel";
-import type { GeminiAuditMetadata } from "@/lib/gemini";
+import { buildInstantPreviewPlan, type GeminiAuditMetadata } from "@/lib/previewPlan";
 import { ScrollParallaxProvider } from "@/components/MotionLayer";
 import { AtmosphericHero3D } from "@/components/AtmosphericHero3D";
 import { PresetBar } from "@/components/PresetBar";
@@ -85,6 +85,8 @@ export function VayuKavachDashboard({
   const [data, setData] = useState<PlanApiResponse>(initialData);
   const [isTelemetryLoading, setIsTelemetryLoading] = useState<boolean>(false);
   const [isAiRefining, setIsAiRefining] = useState<boolean>(true);
+  const [isLocating, setIsLocating] = useState<boolean>(false);
+  const [locateError, setLocateError] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
@@ -143,7 +145,7 @@ export function VayuKavachDashboard({
 
     let aiResolved = false;
 
-    // Stage 1: Fast Open-Meteo Telemetry + Instant Preview (<350ms)
+    // Stage 1: Fast Open-Meteo Telemetry + Instant Preview
     postJsonApi("/api/telemetry", payload, controller.signal)
       .then((fastRes) => {
         if (controller.signal.aborted || aiResolved) return;
@@ -153,7 +155,6 @@ export function VayuKavachDashboard({
       })
       .catch((err: unknown) => {
         if (err instanceof DOMException && err.name === "AbortError") return;
-        // Stage 2 still handles full resolution or error reporting
       })
       .finally(() => {
         if (abortRef.current === controller) {
@@ -161,7 +162,7 @@ export function VayuKavachDashboard({
         }
       });
 
-    // Stage 2: Full Gemini AI Synthesis in parallel (caches complete result)
+    // Stage 2: Full Gemini AI Synthesis in parallel
     postJsonApi("/api/plan", payload, controller.signal)
       .then((aiRes) => {
         if (controller.signal.aborted) return;
@@ -253,13 +254,24 @@ export function VayuKavachDashboard({
         : undefined);
 
     if (cachedTelemetry) {
-      // Update household impact and 3D scene immediately at 0ms without re-fetching city weather
+      // Update Hero, Dome, Simulator, Chart AND Action Plan synchronously at 0ms
+      const instantImpact = computeImpactSummary(
+        cachedTelemetry,
+        payload,
+        nextLevers
+      );
+      const { plan: previewPlan, audit: previewAudit } = buildInstantPreviewPlan(
+        cachedTelemetry,
+        payload,
+        instantImpact
+      );
       setSubmittedRequest(payload);
-      setData((prev) => ({
-        ...prev,
+      setData({
         telemetry: cachedTelemetry,
-        impact: computeImpactSummary(cachedTelemetry, payload, nextLevers),
-      }));
+        impact: instantImpact,
+        plan: previewPlan,
+        audit: previewAudit,
+      });
       runAiPlanOnly(payload, key);
       return;
     }
@@ -268,6 +280,7 @@ export function VayuKavachDashboard({
   };
 
   const handleSelectPreset = (preset: HouseholdPreset) => {
+    setLocateError(null);
     setActivePresetId(preset.id);
     setFormState(preset.payload);
     setSubmittedRequest(preset.payload);
@@ -275,8 +288,49 @@ export function VayuKavachDashboard({
     loadOrFetchPlan(preset.payload, DEFAULT_ACTIVE_LEVERS);
   };
 
+  const handleLocateMe = () => {
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      setLocateError("GPS location is unavailable in this browser; enter a city name.");
+      return;
+    }
+
+    setIsLocating(true);
+    setLocateError(null);
+
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        try {
+          const res = await fetch(
+            `/api/locate?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}`
+          );
+          const json = (await res.json()) as { city?: string; error?: string };
+          if (!res.ok || !json.city) {
+            setLocateError(json.error || "Unable to match city from GPS.");
+            setIsLocating(false);
+            return;
+          }
+          const nextPayload: PlanRequest = { ...formState, city: json.city };
+          setActivePresetId("custom");
+          setFormState(nextPayload);
+          setActiveLevers(DEFAULT_ACTIVE_LEVERS);
+          setIsLocating(false);
+          loadOrFetchPlan(nextPayload, DEFAULT_ACTIVE_LEVERS);
+        } catch {
+          setLocateError("Location service unreachable; enter city manually.");
+          setIsLocating(false);
+        }
+      },
+      () => {
+        setLocateError("Location permission denied; pick a preset or enter a city.");
+        setIsLocating(false);
+      },
+      { timeout: 6000, maximumAge: 300000 }
+    );
+  };
+
   const handleChangeForm = (next: PlanRequest, immediate = false) => {
     setActivePresetId("custom");
+    setLocateError(null);
     setFormState(next);
     if (immediate) {
       setSubmittedRequest(next);
@@ -285,8 +339,9 @@ export function VayuKavachDashboard({
   };
 
   const handleSubmitPlan = (payload: PlanRequest) => {
+    setLocateError(null);
     setActiveLevers(DEFAULT_ACTIVE_LEVERS);
-    loadOrFetchPlan(payload);
+    loadOrFetchPlan(payload, DEFAULT_ACTIVE_LEVERS);
   };
 
   const handleToggleLever = (key: LeverKey) => {
@@ -355,7 +410,7 @@ export function VayuKavachDashboard({
                   VayuKavach: Urban Air Quality Assistant
                 </h1>
                 <p className="text-xs text-[var(--text-secondary)]">
-                  Indian Winter Smog Telemetry & Household Dose Shield
+                  Indian Winter Smog Telemetry &amp; Household Dose Shield
                 </p>
               </div>
             </div>
@@ -370,26 +425,8 @@ export function VayuKavachDashboard({
           </div>
         </header>
 
-        <main className="mx-auto max-w-[1360px] px-4 py-5 sm:px-6 lg:px-8 space-y-6">
-          <PresetBar
-            activePresetId={activePresetId}
-            formState={formState}
-            isDirty={isDirty}
-            isLoading={isTelemetryLoading}
-            onSelectPreset={handleSelectPreset}
-            onChangeForm={handleChangeForm}
-            onSubmitPlan={handleSubmitPlan}
-          />
-
-          {errorMsg && (
-            <div
-              role="alert"
-              className="rounded-xl border border-[var(--danger-border)] bg-[var(--danger-surface)] px-4 py-3 text-sm font-medium text-[var(--danger-text)]"
-            >
-              {errorMsg}
-            </div>
-          )}
-
+        <main className="mx-auto max-w-[1360px] px-4 py-5 sm:px-6 lg:px-8 space-y-7">
+          {/* Hero: Plain-English Value Proposition + Live Interactive 3D Dome */}
           <AtmosphericHero3D
             telemetry={data.telemetry}
             impact={liveImpact}
@@ -398,19 +435,50 @@ export function VayuKavachDashboard({
             isAiRefining={isAiRefining}
           />
 
+          {/* Step 1: City & Home Routine Controls */}
+          <PresetBar
+            activePresetId={activePresetId}
+            formState={formState}
+            isDirty={isDirty}
+            isLoading={isTelemetryLoading}
+            isLocating={isLocating}
+            locateError={locateError}
+            onSelectPreset={handleSelectPreset}
+            onLocateMe={handleLocateMe}
+            onChangeForm={handleChangeForm}
+            onSubmitPlan={handleSubmitPlan}
+          />
+
+          {errorMsg && (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--danger-border)] bg-[var(--danger-surface)] px-4 py-3 text-sm font-medium text-[var(--danger-text)]"
+            >
+              <span>{errorMsg}</span>
+              <button
+                type="button"
+                onClick={() => handleSubmitPlan(submittedRequest)}
+                className="vk-btn vk-focusable rounded-lg border border-[var(--danger-border)] bg-[var(--bg-surface)] px-3 py-1 text-xs font-semibold text-[var(--danger-text)]"
+              >
+                Retry Live AI
+              </button>
+            </div>
+          )}
+
+          {/* Step 2: Outdoor Air Breakdown */}
           <TelemetryStrip telemetry={data.telemetry} />
 
-          {/* Section 2: Interactive Analytics & 0ms Habit Simulator */}
+          {/* Step 3: Interactive Exposure Curve & 0ms Habit Simulator */}
           <section
-            aria-label="Step 2: Exposure Curve and Interactive Habit Simulator"
+            aria-label="Step 3: Exposure Curve and Interactive Habit Simulator"
             className="space-y-3"
           >
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="text-base font-bold text-[var(--text-primary)]">
-                2. When Air Is Safest & Habit Simulator
+                3. Hour-by-Hour Smog Curve &amp; Habit Simulator
               </h2>
               <span className="text-xs text-[var(--text-secondary)]">
-                Toggle daily habits on the right to see your exposure drop live
+                See peak hazard hours vs. the cleanest 2-hour window, and toggle habits live
               </span>
             </div>
 
@@ -433,6 +501,7 @@ export function VayuKavachDashboard({
             </div>
           </section>
 
+          {/* Step 4: Daily Family & Room Action Plan */}
           <ActionChecklist
             key={`${data.telemetry.resolvedName}-${data.telemetry.fetchedAtIso}-${data.audit.mode}`}
             plan={data.plan}
@@ -441,12 +510,14 @@ export function VayuKavachDashboard({
             isAiRefining={isAiRefining}
           />
 
+          {/* Step 5: Contextual Follow-Up Assistant */}
           <FollowUpCard
             key={`followup-${data.telemetry.resolvedName}-${data.telemetry.fetchedAtIso}`}
             formState={submittedRequest}
             resolvedCity={data.telemetry.resolvedName}
           />
 
+          {/* Step 6: Transparency & Science Audit */}
           <AuditDrawer
             telemetry={data.telemetry}
             impact={liveImpact}

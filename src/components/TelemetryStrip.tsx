@@ -34,19 +34,19 @@ export function TelemetryStrip({ telemetry }: TelemetryStripProps) {
 
   return (
     <section
-      aria-label="Step 1: Today's Air Snapshot"
+      aria-label="Step 2: Today's Outdoor Air Breakdown"
       className="space-y-3"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-base font-bold text-[var(--text-primary)]">
-          1. Today&apos;s Air Snapshot
+          2. Today&apos;s Outdoor Air Breakdown
         </h2>
         <span className="text-xs text-[var(--text-secondary)]">
-          Live breakdown for {telemetry.resolvedName} (
+          Live readings for {telemetry.resolvedName} (
           {telemetry.source === "open-meteo-live"
             ? "Open-Meteo Live"
             : "Calibrated Baseline"}
-          )
+          ) showing smog severity and wind clearing
         </span>
       </div>
 

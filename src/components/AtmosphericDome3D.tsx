@@ -1500,7 +1500,7 @@ export function AtmosphericDome3D(props: AtmosphericDome3DProps) {
     request.hasPurifier ? "Purifier" : null,
   ]
     .filter(Boolean)
-    .join(" · ");
+    .join(", ");
 
   return (
     <div
@@ -1534,8 +1534,8 @@ export function AtmosphericDome3D(props: AtmosphericDome3DProps) {
               style={{ color: zone.zoneColorHex }}
             >
               {zone.zonePm25}
-            </span>{" "}
-            · AQI{" "}
+            </span>
+            {", "}AQI{" "}
             <span
               className="font-mono font-semibold"
               style={{ color: zone.zoneColorHex }}

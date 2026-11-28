@@ -70,7 +70,7 @@ export function FollowUpCard({ formState, resolvedCity }: FollowUpCardProps) {
 
   return (
     <section
-      aria-label="Ask a Contextual Follow-Up Question"
+      aria-label="Step 5: Ask a Contextual Follow-Up Question"
       className="vk-surface rounded-2xl p-4 sm:p-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
@@ -80,11 +80,11 @@ export function FollowUpCard({ formState, resolvedCity }: FollowUpCardProps) {
             aria-hidden="true"
           />
           <h2 className="text-base font-semibold text-[var(--text-primary)]">
-            Ask a Follow-Up ({resolvedCity})
+            5. Ask VayuKavach About Today ({resolvedCity})
           </h2>
         </div>
         <span className="text-xs text-[var(--text-secondary)]">
-          Grounded in live CPCB NAQI & your household setup
+          Ask about school runs, commute swaps, cooking exhaust, or safe indoor exercise
         </span>
       </div>
 

@@ -32,7 +32,7 @@ export function AuditDrawer({ telemetry, impact, audit }: AuditDrawerProps) {
             aria-hidden="true"
           />
           <span className="text-sm font-semibold text-[var(--text-primary)]">
-            Math & Guardrails
+            6. Math &amp; Guardrails
           </span>
           {open ? (
             <ChevronUp className="h-4 w-4 text-[var(--text-secondary)]" />
@@ -41,7 +41,7 @@ export function AuditDrawer({ telemetry, impact, audit }: AuditDrawerProps) {
           )}
         </button>
         <span className="text-xs text-[var(--text-secondary)] tabular-nums">
-          {audit.mode} ({audit.model}, {audit.latencyMs} ms)
+          Expand to audit equations and AI rules ({audit.mode}, {audit.latencyMs} ms)
         </span>
       </div>
 
