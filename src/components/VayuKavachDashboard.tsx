@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Shield } from "lucide-react";
 import {
   HOUSEHOLD_PRESETS,
   type GeminiPlan,
@@ -252,9 +251,34 @@ export function VayuKavachDashboard({
         {/* Clean Editorial Masthead */}
         <header className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]">
           <div className="mx-auto flex max-w-[1360px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--accent-primary)] text-[var(--text-on-accent)]">
-                <Shield className="h-4 w-4" aria-hidden="true" />
+            <div className="flex items-center gap-3">
+              <div
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]"
+                aria-hidden="true"
+              >
+                <svg width="26" height="26" viewBox="0 0 28 28" fill="none">
+                  <path
+                    d="M14 2.5L23.5 6.3V13.3C23.5 19 19.4 23.7 14 25.5C8.6 23.7 4.5 19 4.5 13.3V6.3L14 2.5Z"
+                    stroke="var(--accent-primary)"
+                    strokeWidth="1.9"
+                    fill="var(--accent-surface)"
+                    fillOpacity="0.45"
+                  />
+                  <path
+                    d="M8.5 12.5C10.5 10.6 12.6 10.6 14.5 12.2C16.2 13.6 18 13.6 19.7 11.9"
+                    stroke="var(--accent-primary)"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    className="vk-logo-stream"
+                  />
+                  <path
+                    d="M9.5 16.5C11.2 15 12.9 15 14.6 16.3C16.1 17.5 17.6 17.5 19 16"
+                    stroke={data.telemetry.cpcb.colorHex}
+                    strokeWidth="1.7"
+                    strokeLinecap="round"
+                    className="vk-logo-stream"
+                  />
+                </svg>
               </div>
               <div>
                 <h1 className="text-base sm:text-lg font-bold tracking-tight text-[var(--text-primary)]">
