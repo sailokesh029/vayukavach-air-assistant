@@ -373,6 +373,12 @@ export function VayuKavachDashboard({
   return (
     <ScrollParallaxProvider>
       <div className="min-h-dvh w-full">
+        <a
+          href="#main-content"
+          className="vk-focusable sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-[var(--accent-primary)] focus:px-3 py-2 focus:text-xs focus:font-semibold focus:text-[var(--text-on-accent)]"
+        >
+          Skip to main content
+        </a>
         {/* Frosted Sticky Masthead */}
         <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/92 backdrop-blur-md">
           <div className="mx-auto flex max-w-[1360px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
@@ -431,7 +437,7 @@ export function VayuKavachDashboard({
           <ScrollProgressBar />
         </header>
 
-        <main className="w-full">
+        <main id="main-content" className="w-full">
           {/* Command Bar right at the top cleanly */}
           <PresetBar
             activePresetId={activePresetId}

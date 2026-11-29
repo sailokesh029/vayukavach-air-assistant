@@ -115,9 +115,11 @@ export function ActionChecklist({
 
             <button
               type="button"
+              id="vk-tab-routine"
               role="tab"
               data-tab-key="routine"
               aria-selected={activeTab === "routine"}
+              aria-controls="vk-tabpanel-routine"
               onClick={() => setActiveTab("routine")}
               className={`vk-btn vk-focusable relative z-10 inline-flex items-center justify-between gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold whitespace-nowrap ${
                 activeTab === "routine"
@@ -136,9 +138,11 @@ export function ActionChecklist({
 
             <button
               type="button"
+              id="vk-tab-family"
               role="tab"
               data-tab-key="family"
               aria-selected={activeTab === "family"}
+              aria-controls="vk-tabpanel-family"
               onClick={() => setActiveTab("family")}
               className={`vk-btn vk-focusable relative z-10 inline-flex items-center justify-between gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold whitespace-nowrap ${
                 activeTab === "family"
@@ -157,9 +161,11 @@ export function ActionChecklist({
 
             <button
               type="button"
+              id="vk-tab-rooms"
               role="tab"
               data-tab-key="rooms"
               aria-selected={activeTab === "rooms"}
+              aria-controls="vk-tabpanel-rooms"
               onClick={() => setActiveTab("rooms")}
               className={`vk-btn vk-focusable relative z-10 inline-flex items-center justify-between gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold whitespace-nowrap ${
                 activeTab === "rooms"
@@ -200,7 +206,12 @@ export function ActionChecklist({
           }`}
         >
           {activeTab === "routine" && (
-            <div role="tabpanel" className="vk-surface rounded-2xl overflow-hidden vk-stagger-in">
+            <div
+              id="vk-tabpanel-routine"
+              role="tabpanel"
+              aria-labelledby="vk-tab-routine"
+              className="vk-surface rounded-2xl overflow-hidden vk-stagger-in"
+            >
               <div
                 role="progressbar"
                 aria-label="Daily checklist completion"
@@ -274,7 +285,9 @@ export function ActionChecklist({
 
           {activeTab === "family" && (
             <div
+              id="vk-tabpanel-family"
               role="tabpanel"
+              aria-labelledby="vk-tab-family"
               className="vk-surface rounded-2xl divide-y divide-[var(--border-subtle)] overflow-hidden vk-stagger-in"
             >
               {plan.familyDirectives.map((item, idx) => {
@@ -307,7 +320,9 @@ export function ActionChecklist({
 
           {activeTab === "rooms" && (
             <div
+              id="vk-tabpanel-rooms"
               role="tabpanel"
+              aria-labelledby="vk-tab-rooms"
               className="vk-surface rounded-2xl grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:gap-px bg-[var(--border-subtle)] overflow-hidden vk-stagger-in"
             >
               {plan.roomHacks.map((hack, idx) => (
