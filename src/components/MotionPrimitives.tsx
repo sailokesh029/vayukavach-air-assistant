@@ -248,7 +248,7 @@ export function HeroFocusFlip({ phrases }: { phrases: string[] }) {
       <span>Active Shield:</span>
       <span
         key={`${safeIndex}-${phrases[safeIndex]}`}
-        className="font-semibold text-[var(--accent-primary)] vk-word-flip"
+        className="font-semibold text-[var(--accent-ink)] vk-word-flip"
       >
         {phrases[safeIndex]}
       </span>

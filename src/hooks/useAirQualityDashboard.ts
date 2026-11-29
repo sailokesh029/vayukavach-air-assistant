@@ -27,6 +27,7 @@ import {
   recordTelemetryAliases,
   setBoundedCache,
 } from "./dashboardApi";
+import { useGeolocationCity } from "./useGeolocationCity";
 
 export interface PlanApiResponse {
   telemetry: CityTelemetry;
@@ -54,8 +55,6 @@ export function useAirQualityDashboard(initialData: PlanApiResponse) {
   const [data, setData] = useState<PlanApiResponse>(initialData);
   const [isTelemetryLoading, setIsTelemetryLoading] = useState(false);
   const [isAiRefining, setIsAiRefining] = useState(true);
-  const [isLocating, setIsLocating] = useState(false);
-  const [locateError, setLocateError] = useState<string | null>(null);
   const [selectedHourOfDay, setSelectedHourOfDay] = useState<number | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -92,6 +91,28 @@ export function useAirQualityDashboard(initialData: PlanApiResponse) {
     []
   );
 
+  const fetchTelemetryPreview = useCallback(
+    async (payload: PlanRequest, controller: AbortController, syncSubmitted: boolean) => {
+      try {
+        const fastRes = await postJsonApi("/api/telemetry", payload, controller.signal);
+        if (controller.signal.aborted) return;
+        recordTelemetryAliases(telemetryCacheRef.current, payload.city, fastRes.telemetry);
+        if (syncSubmitted) setSubmittedRequest(payload);
+        setData((prev) =>
+          prev.audit.mode === "gemini-live" &&
+          normalizeCityKey(prev.telemetry.city) === normalizeCityKey(payload.city)
+            ? prev
+            : fastRes
+        );
+      } catch {
+        // Retain SSR or cached snapshot while live plan settles
+      } finally {
+        if (abortRef.current === controller) setIsTelemetryLoading(false);
+      }
+    },
+    []
+  );
+
   const startDualStageRequests = useCallback(
     (payload: PlanRequest, key: string) => {
       abortRef.current?.abort();
@@ -105,35 +126,9 @@ export function useAirQualityDashboard(initialData: PlanApiResponse) {
         true,
         "Unable to reach VayuKavach backend. Check your connection and retry."
       );
-
-      void (async () => {
-        try {
-          const fastRes = await postJsonApi(
-            "/api/telemetry",
-            payload,
-            controller.signal
-          );
-          if (controller.signal.aborted) return;
-          recordTelemetryAliases(
-            telemetryCacheRef.current,
-            payload.city,
-            fastRes.telemetry
-          );
-          setSubmittedRequest(payload);
-          setData((prev) =>
-            prev.audit.mode === "gemini-live" &&
-            normalizeCityKey(prev.telemetry.city) === normalizeCityKey(payload.city)
-              ? prev
-              : fastRes
-          );
-        } catch {
-          // Keep SSR or Stage 2 plan if fast telemetry preview aborts or times out
-        } finally {
-          if (abortRef.current === controller) setIsTelemetryLoading(false);
-        }
-      })();
+      void fetchTelemetryPreview(payload, controller, true);
     },
-    [fetchPlanEndpoint]
+    [fetchPlanEndpoint, fetchTelemetryPreview]
   );
 
   useEffect(() => {
@@ -143,26 +138,7 @@ export function useAirQualityDashboard(initialData: PlanApiResponse) {
 
     const runInitialSync = async () => {
       await Promise.allSettled([
-        (async () => {
-          try {
-            const fastRes = await postJsonApi(
-              "/api/telemetry",
-              DEFAULT_PRESET.payload,
-              controller.signal
-            );
-            if (controller.signal.aborted) return;
-            recordTelemetryAliases(
-              telemetryCacheRef.current,
-              DEFAULT_PRESET.payload.city,
-              fastRes.telemetry
-            );
-            setData((prev) =>
-              prev.audit.mode === "gemini-live" ? prev : fastRes
-            );
-          } catch {
-            // Retain SSR snapshot while live plan settles
-          }
-        })(),
+        fetchTelemetryPreview(DEFAULT_PRESET.payload, controller, false),
         fetchPlanEndpoint(
           DEFAULT_PRESET.payload,
           defaultKey,
@@ -175,7 +151,7 @@ export function useAirQualityDashboard(initialData: PlanApiResponse) {
 
     void runInitialSync();
     return () => controller.abort();
-  }, [fetchPlanEndpoint]);
+  }, [fetchPlanEndpoint, fetchTelemetryPreview]);
 
   const loadOrFetchPlan = useCallback(
     (payload: PlanRequest, nextLevers: ActiveLevers) => {
@@ -200,13 +176,12 @@ export function useAirQualityDashboard(initialData: PlanApiResponse) {
           : undefined);
 
       if (cachedTelemetry) {
-        const instantImpact = computeImpactSummary(
+        const instantImpact = computeImpactSummary(cachedTelemetry, payload, nextLevers);
+        const { plan: previewPlan, audit: previewAudit } = buildInstantPreviewPlan(
           cachedTelemetry,
           payload,
-          nextLevers
+          instantImpact
         );
-        const { plan: previewPlan, audit: previewAudit } =
-          buildInstantPreviewPlan(cachedTelemetry, payload, instantImpact);
         setSubmittedRequest(payload);
         setData({
           telemetry: cachedTelemetry,
@@ -238,6 +213,20 @@ export function useAirQualityDashboard(initialData: PlanApiResponse) {
     [data.telemetry, fetchPlanEndpoint, startDualStageRequests]
   );
 
+  const handleCityResolved = useCallback(
+    (city: string) => {
+      const nextPayload: PlanRequest = { ...formState, city };
+      setActivePresetId("custom");
+      setFormState(nextPayload);
+      setActiveLevers(DEFAULT_ACTIVE_LEVERS);
+      loadOrFetchPlan(nextPayload, DEFAULT_ACTIVE_LEVERS);
+    },
+    [formState, loadOrFetchPlan]
+  );
+
+  const { isLocating, locateError, setLocateError, locateCurrentCity } =
+    useGeolocationCity(handleCityResolved);
+
   const handleSelectPreset = useCallback(
     (preset: HouseholdPreset) => {
       setLocateError(null);
@@ -247,48 +236,8 @@ export function useAirQualityDashboard(initialData: PlanApiResponse) {
       setActiveLevers(DEFAULT_ACTIVE_LEVERS);
       loadOrFetchPlan(preset.payload, DEFAULT_ACTIVE_LEVERS);
     },
-    [loadOrFetchPlan]
+    [loadOrFetchPlan, setLocateError]
   );
-
-  const handleLocateMe = useCallback(() => {
-    if (typeof navigator === "undefined" || !navigator.geolocation) {
-      setLocateError("GPS location is unavailable in this browser; enter a city name.");
-      return;
-    }
-
-    setIsLocating(true);
-    setLocateError(null);
-
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        try {
-          const res = await fetch(
-            `/api/locate?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}`
-          );
-          const json = (await res.json()) as { city?: string; error?: string };
-          if (!res.ok || !json.city) {
-            setLocateError(json.error || "Unable to match city from GPS.");
-            setIsLocating(false);
-            return;
-          }
-          const nextPayload: PlanRequest = { ...formState, city: json.city };
-          setActivePresetId("custom");
-          setFormState(nextPayload);
-          setActiveLevers(DEFAULT_ACTIVE_LEVERS);
-          setIsLocating(false);
-          loadOrFetchPlan(nextPayload, DEFAULT_ACTIVE_LEVERS);
-        } catch {
-          setLocateError("Location service unreachable; enter city manually.");
-          setIsLocating(false);
-        }
-      },
-      () => {
-        setLocateError("Location permission denied; pick a preset or enter a city.");
-        setIsLocating(false);
-      },
-      { timeout: 6000, maximumAge: 300000 }
-    );
-  }, [formState, loadOrFetchPlan]);
 
   const handleChangeForm = useCallback(
     (next: PlanRequest, immediate = false) => {
@@ -300,7 +249,7 @@ export function useAirQualityDashboard(initialData: PlanApiResponse) {
         loadOrFetchPlan(next, activeLevers);
       }
     },
-    [activeLevers, loadOrFetchPlan]
+    [activeLevers, loadOrFetchPlan, setLocateError]
   );
 
   const handleSubmitPlan = useCallback(
@@ -309,7 +258,7 @@ export function useAirQualityDashboard(initialData: PlanApiResponse) {
       setActiveLevers(DEFAULT_ACTIVE_LEVERS);
       loadOrFetchPlan(payload, DEFAULT_ACTIVE_LEVERS);
     },
-    [loadOrFetchPlan]
+    [loadOrFetchPlan, setLocateError]
   );
 
   const handleToggleLever = useCallback((key: LeverKey) => {
@@ -346,7 +295,7 @@ export function useAirQualityDashboard(initialData: PlanApiResponse) {
     errorMsg,
     setSelectedHourOfDay,
     handleSelectPreset,
-    handleLocateMe,
+    handleLocateMe: locateCurrentCity,
     handleChangeForm,
     handleSubmitPlan,
     handleToggleLever,

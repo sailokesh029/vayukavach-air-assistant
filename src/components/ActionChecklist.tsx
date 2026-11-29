@@ -184,7 +184,7 @@ export function ActionChecklist({
             <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
               {plan.sustainableSwap.detail}
             </p>
-            <p className="pt-1 font-mono text-xs font-semibold text-[var(--accent-primary)] tabular-nums">
+            <p className="pt-1 font-mono text-xs font-semibold text-[var(--accent-ink)] tabular-nums">
               {plan.sustainableSwap.co2eNote}
             </p>
           </div>

@@ -59,7 +59,40 @@ describe("Interactive React DOM & Keyboard Workflows", () => {
         removeEventListener: vi.fn(),
       }))
     );
-    HTMLCanvasElement.prototype.getContext = vi.fn(() => null);
+    const grad = { addColorStop: vi.fn() };
+    const ctx2d = {
+      setTransform: vi.fn(),
+      save: vi.fn(),
+      restore: vi.fn(),
+      beginPath: vi.fn(),
+      closePath: vi.fn(),
+      moveTo: vi.fn(),
+      lineTo: vi.fn(),
+      quadraticCurveTo: vi.fn(),
+      bezierCurveTo: vi.fn(),
+      arc: vi.fn(),
+      ellipse: vi.fn(),
+      rect: vi.fn(),
+      roundRect: vi.fn(),
+      fill: vi.fn(),
+      stroke: vi.fn(),
+      clip: vi.fn(),
+      clearRect: vi.fn(),
+      fillRect: vi.fn(),
+      strokeRect: vi.fn(),
+      fillText: vi.fn(),
+      strokeText: vi.fn(),
+      measureText: vi.fn(() => ({ width: 42 })),
+      setLineDash: vi.fn(),
+      translate: vi.fn(),
+      rotate: vi.fn(),
+      scale: vi.fn(),
+      createLinearGradient: vi.fn(() => grad),
+      createRadialGradient: vi.fn(() => grad),
+    } as unknown as CanvasRenderingContext2D;
+    HTMLCanvasElement.prototype.getContext = vi.fn(
+      () => ctx2d
+    ) as unknown as typeof HTMLCanvasElement.prototype.getContext;
   });
 
   afterEach(() => {
@@ -166,6 +199,7 @@ describe("Interactive React DOM & Keyboard Workflows", () => {
     fireEvent.click(screen.getByRole("button", { name: /Induction/i }));
     fireEvent.click(screen.getByRole("button", { name: /Purifier/i }));
     fireEvent.click(screen.getByRole("button", { name: /Agarbatti/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Schoolchild" }));
     fireEvent.click(screen.getByRole("button", { name: /Near Me/i }));
     expect(onChangeForm).toHaveBeenCalled();
     expect(onLocateMe).toHaveBeenCalledTimes(1);
@@ -187,6 +221,8 @@ describe("Interactive React DOM & Keyboard Workflows", () => {
     fireEvent.change(screen.getByLabelText(/Kitchen Fuel & Exhaust/i), {
       target: { value: "electric_induction" },
     });
+    fireEvent.click(screen.getByLabelText(/Elder \/ Respiratory/i));
+    fireEvent.click(screen.getByLabelText(/Adult Commuter/i));
     fireEvent.click(screen.getByLabelText(/Owns Room Air Purifier/i));
     fireEvent.click(screen.getByLabelText(/Uses Agarbatti \/ Mosquito Coils/i));
     fireEvent.click(screen.getByRole("button", { name: /Apply City/i }));
@@ -372,5 +408,15 @@ describe("Interactive React DOM & Keyboard Workflows", () => {
         screen.getByText(new RegExp(`${telemetry.hourly[7].hourLabel} Scrubber`, "i"))
       ).toBeTruthy();
     });
+
+    const pauseBtn = screen.getByRole("button", { name: /Pause active shield ticker/i });
+    fireEvent.click(pauseBtn);
+    expect(screen.getByRole("button", { name: /Resume active shield ticker/i })).toBeTruthy();
+
+    const domeImg = screen.getByRole("img", { name: /3D atmospheric view of/i });
+    if (domeImg.parentElement) {
+      fireEvent.pointerMove(domeImg.parentElement, { clientX: 120, clientY: 90 });
+      fireEvent.pointerLeave(domeImg.parentElement);
+    }
   });
 });

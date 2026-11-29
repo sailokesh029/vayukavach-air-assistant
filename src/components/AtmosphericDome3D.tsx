@@ -121,7 +121,7 @@ export function AtmosphericDome3D(props: AtmosphericDome3DProps) {
           {inspectedHour ? (
             <>
               <Clock className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
-              <span className="font-medium text-[var(--accent-primary)] whitespace-nowrap">
+              <span className="font-medium text-[var(--accent-ink)] whitespace-nowrap">
                 {inspectedHour.hourLabel} Scrubber
               </span>
             </>

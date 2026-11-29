@@ -189,7 +189,7 @@ export function DoseCompareSlider({
           className="vk-focusable flex-1 min-w-[140px] cursor-pointer accent-[var(--accent-primary)]"
         />
 
-        <span className="font-mono text-xs font-bold text-[var(--accent-primary)] tabular-nums w-10 text-right shrink-0">
+        <span className="font-mono text-xs font-bold text-[var(--accent-ink)] tabular-nums w-10 text-right shrink-0">
           {followThroughPct}%
         </span>
       </div>
@@ -227,7 +227,7 @@ export function DoseCompareSlider({
                   </span>
                 </span>
                 {z.zoneCutPct > 0 && (
-                  <span className="font-mono text-[11px] font-semibold text-[var(--accent-primary)] tabular-nums shrink-0">
+                  <span className="font-mono text-[11px] font-semibold text-[var(--accent-ink)] tabular-nums shrink-0">
                     -{z.zoneCutPct}%
                   </span>
                 )}
