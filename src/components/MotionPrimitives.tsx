@@ -2,12 +2,13 @@
 
 import {
   useEffect,
+  useId,
   useRef,
   useState,
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import { Check, Loader2, MoveHorizontal, Pause, Play } from "lucide-react";
+import { Check, Loader2, Pause, Play } from "lucide-react";
 import type { MicroenvironmentBreakdown } from "@/lib/impactModel";
 
 const reducedMotionSubscribe = (onChange: () => void) => {
@@ -332,9 +333,9 @@ export function HeroFocusFlip({ phrases }: { phrases: string[] }) {
 }
 
 /**
- * Interactive drag/range before-vs-after daily dose comparison bar.
- * Keeps all text unclipped above/below while the draggable wiper cleanly
- * reveals purely graphical Baseline (red) vs. Protected (teal) exposure bars.
+ * Aligned Baseline vs. Protected daily lung dose comparison bars with an
+ * interactive Routine Follow-Through slider (0% to 100%) and 4-zone focus
+ * highlighting across both bars.
  */
 export function DoseCompareSlider({
   baselineUg,
@@ -353,141 +354,283 @@ export function DoseCompareSlider({
   city: string;
   microenvironments: MicroenvironmentBreakdown[];
 }) {
-  const [splitPct, setSplitPct] = useState(50);
+  const sliderId = useId();
+  const [followThroughPct, setFollowThroughPct] = useState(100);
+  const [hoveredZone, setHoveredZone] = useState<string | null>(null);
+  const [lockedZone, setLockedZone] = useState<string | null>(null);
+
+  const activeZone = hoveredZone ?? lockedZone;
   const safeBaseline = Math.max(1, baselineUg);
-  const avoidedUg = Math.max(0, baselineUg - protectedUg);
+  const adherence = followThroughPct / 100;
+
+  const activeProtectedUg =
+    followThroughPct === 100
+      ? protectedUg
+      : followThroughPct === 0
+        ? baselineUg
+        : Math.round(baselineUg - Math.max(0, baselineUg - protectedUg) * adherence);
+
+  const activeProtectedCigs =
+    followThroughPct === 100
+      ? protectedCigs
+      : followThroughPct === 0
+        ? baselineCigs
+        : Number(
+            (baselineCigs - Math.max(0, baselineCigs - protectedCigs) * adherence).toFixed(1)
+          );
+
+  const activeAvoidedUg = Math.max(0, baselineUg - activeProtectedUg);
+  const activeReductionPct =
+    followThroughPct === 100
+      ? reductionPct
+      : Math.round((activeAvoidedUg / safeBaseline) * 100);
+  const avoidedWidthPct = Math.max(0, 100 - (activeProtectedUg / safeBaseline) * 100);
+
+  const activeZones = microenvironments.map((m, idx) => {
+    const deltaUg = Math.max(0, m.baselineUg - m.protectedUg);
+    const currentUg =
+      followThroughPct === 100
+        ? m.protectedUg
+        : followThroughPct === 0
+          ? m.baselineUg
+          : Math.round(m.baselineUg - deltaUg * adherence);
+    const savedUg = Math.max(0, m.baselineUg - currentUg);
+    const zoneCutPct = m.baselineUg > 0 ? Math.round((savedUg / m.baselineUg) * 100) : 0;
+    return {
+      ...m,
+      idx,
+      currentUg,
+      savedUg,
+      zoneCutPct,
+    };
+  });
+
+  const routineBarTitle =
+    followThroughPct === 100
+      ? "Protected Routine"
+      : followThroughPct === 0
+        ? "No Precautions Active (0%)"
+        : `At ${followThroughPct}% Follow-Through`;
 
   return (
     <div className="vk-surface rounded-2xl p-4 sm:p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-            Interactive Routine Comparison ({city})
+            Daily Lung Dose Comparison ({city})
           </h3>
           <p className="text-xs text-[var(--text-secondary)]">
-            Drag the divider across the exposure track to compare Unprotected vs. Protected dose width
+            Both bars share the same scale. Drag follow-through to see how partial habits raise or cut inhaled PM2.5.
           </p>
         </div>
         <span className="rounded-full bg-[var(--accent-surface)] px-3 py-1 text-xs font-semibold text-[var(--accent-primary)] tabular-nums">
-          <span className="font-mono">-{reductionPct}%</span> daily lung dose (
-          <span className="font-mono">{avoidedUg}</span> µg avoided)
+          <span className="font-mono">-{activeReductionPct}%</span> daily lung dose (
+          <span className="font-mono">{activeAvoidedUg}</span> µg avoided)
         </span>
       </div>
 
-      {/* Unclipped Top Totals Header (Always Readable at Any Slider Position) */}
-      <div className="grid grid-cols-2 gap-4 items-end">
-        <div>
-          <p className="text-xs font-semibold text-[var(--danger-ink)]">
-            Unprotected Baseline
-          </p>
-          <p className="mt-0.5 tabular-nums text-[var(--text-primary)] font-bold text-base sm:text-lg">
-            <span className="font-mono">
-              <AnimatedNumber value={baselineUg} />
-            </span>{" "}
-            <span className="text-xs font-normal text-[var(--text-secondary)]">
-              µg/day (<span className="font-mono"><AnimatedNumber value={baselineCigs} decimals={1} /></span> cig eq)
+      {/* Vertically Aligned Full-Scale Comparison Bars */}
+      <div className="space-y-3">
+        {/* Row 1: Unprotected Baseline (100% reference bar) */}
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs">
+            <span className="font-semibold text-[var(--danger-ink)]">
+              Unprotected Baseline
             </span>
-          </p>
+            <span className="tabular-nums text-[var(--text-primary)] font-semibold">
+              <span className="font-mono">
+                <AnimatedNumber value={baselineUg} />
+              </span>{" "}
+              <span className="font-normal text-[var(--text-secondary)]">
+                µg/day (<span className="font-mono"><AnimatedNumber value={baselineCigs} decimals={1} /></span> cig eq)
+              </span>
+            </span>
+          </div>
+
+          <div
+            className="h-5 w-full rounded-lg bg-[var(--bg-muted)] overflow-hidden flex gap-0.5"
+            role="img"
+            aria-label={`Unprotected baseline daily lung dose ${baselineUg} micrograms`}
+          >
+            {activeZones.map((z) => {
+              if (z.baselineUg <= 0) return null;
+              const segPct = (z.baselineUg / safeBaseline) * 100;
+              const baseOpacity = 1 - z.idx * 0.14;
+              const segOpacity = activeZone && activeZone !== z.name ? 0.25 : baseOpacity;
+              return (
+                <div
+                  key={`base-${z.name}`}
+                  title={`${z.name}: ${z.baselineUg} µg baseline`}
+                  style={{
+                    width: `${segPct}%`,
+                    opacity: segOpacity,
+                  }}
+                  className="h-full bg-[var(--danger-ink)] transition-opacity duration-200 shrink-0"
+                />
+              );
+            })}
+          </div>
         </div>
 
-        <div className="text-right">
-          <p className="text-xs font-semibold text-[var(--accent-primary)]">
-            Protected Routine
-          </p>
-          <p className="mt-0.5 tabular-nums text-[var(--text-primary)] font-bold text-base sm:text-lg">
-            <span className="font-mono">
-              <AnimatedNumber value={protectedUg} />
-            </span>{" "}
-            <span className="text-xs font-normal text-[var(--text-secondary)]">
-              µg/day (<span className="font-mono"><AnimatedNumber value={protectedCigs} decimals={1} /></span> cig eq)
+        {/* Row 2: Protected / Follow-Through Bar on Identical 100% Scale */}
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs">
+            <span
+              className={`font-semibold ${
+                followThroughPct === 0
+                  ? "text-[var(--danger-ink)]"
+                  : "text-[var(--accent-primary)]"
+              }`}
+            >
+              {routineBarTitle}
             </span>
-          </p>
+            <span className="tabular-nums text-[var(--text-primary)] font-semibold">
+              <span className="font-mono">
+                <AnimatedNumber value={activeProtectedUg} />
+              </span>{" "}
+              <span className="font-normal text-[var(--text-secondary)]">
+                µg/day (<span className="font-mono"><AnimatedNumber value={activeProtectedCigs} decimals={1} /></span> cig eq)
+              </span>
+            </span>
+          </div>
+
+          <div
+            className="h-5 w-full rounded-lg bg-[var(--bg-canvas)] border border-dashed border-[var(--border-subtle)] overflow-hidden flex items-center gap-0.5"
+            role="img"
+            aria-label={`${routineBarTitle} daily lung dose ${activeProtectedUg} micrograms, avoiding ${activeAvoidedUg} micrograms`}
+          >
+            {activeZones.map((z) => {
+              if (z.currentUg <= 0) return null;
+              const segPct = (z.currentUg / safeBaseline) * 100;
+              const baseOpacity = 1 - z.idx * 0.14;
+              const segOpacity = activeZone && activeZone !== z.name ? 0.25 : baseOpacity;
+              return (
+                <div
+                  key={`prot-${z.name}`}
+                  title={`${z.name}: ${z.currentUg} µg (${z.savedUg} µg avoided)`}
+                  style={{
+                    width: `${segPct}%`,
+                    opacity: segOpacity,
+                  }}
+                  className={`h-full transition-opacity duration-200 shrink-0 ${
+                    followThroughPct === 0
+                      ? "bg-[var(--danger-ink)]"
+                      : "bg-[var(--accent-primary)]"
+                  }`}
+                />
+              );
+            })}
+            {avoidedWidthPct >= 18 && activeAvoidedUg > 0 && (
+              <div className="flex-1 min-w-0 px-2.5 text-[11px] font-medium text-[var(--accent-primary)] truncate tabular-nums">
+                <span className="font-mono">{activeAvoidedUg}</span> µg avoided
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
-      {/* Pure Graphic Wiper Track (Zero Sliced Text!) */}
-      <div className="relative h-12 w-full overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] select-none">
-        {/* Bottom Layer: Protected Routine Bar */}
-        <div className="vk-compare-safe absolute inset-0 flex items-center px-3 sm:px-4">
-          <div className="h-4 w-full rounded-full bg-[var(--bg-muted)] overflow-hidden flex">
-            {microenvironments.map((m, idx) => {
-              const segPct = (m.protectedUg / safeBaseline) * 100;
-              return (
-                <div
-                  key={`prot-${m.name}`}
-                  style={{
-                    width: `${segPct > 0 ? Math.max(0.8, segPct) : 0}%`,
-                    opacity: 1 - idx * 0.14,
-                  }}
-                  className="h-full bg-[var(--accent-primary)] border-r border-[var(--bg-surface)]/40 last:border-r-0"
-                />
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Top Clipped Layer: Unprotected Baseline Bar */}
-        <div
-          className="vk-compare-danger absolute inset-0 flex items-center px-3 sm:px-4"
-          style={{ clipPath: `inset(0 ${100 - splitPct}% 0 0)` }}
+      {/* Real Routine Follow-Through Scrubber + Quick Presets */}
+      <div className="flex flex-wrap items-center gap-3 border-t border-[var(--border-subtle)] pt-3">
+        <label
+          htmlFor={sliderId}
+          className="text-xs font-medium text-[var(--text-primary)] whitespace-nowrap"
         >
-          <div className="h-4 w-full rounded-full bg-[var(--bg-muted)] overflow-hidden flex">
-            {microenvironments.map((m, idx) => {
-              const segPct = (m.baselineUg / safeBaseline) * 100;
-              return (
-                <div
-                  key={`base-${m.name}`}
-                  style={{
-                    width: `${segPct > 0 ? Math.max(0.8, segPct) : 0}%`,
-                    opacity: 1 - idx * 0.14,
-                  }}
-                  className="h-full bg-[var(--danger-ink)] border-r border-[var(--bg-surface)]/40 last:border-r-0"
-                />
-              );
-            })}
-          </div>
-        </div>
+          Routine follow-through
+        </label>
 
-        {/* Draggable Vertical Handle */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 w-0.5 bg-[var(--text-primary)]"
-          style={{ left: `${splitPct}%` }}
-        >
-          <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex h-7 w-7 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm">
-            <MoveHorizontal className="h-3.5 w-3.5" />
-          </span>
+        <div className="flex items-center gap-1.5 shrink-0" role="group" aria-label="Follow-through presets">
+          {[0, 50, 100].map((preset) => {
+            const selected = followThroughPct === preset;
+            return (
+              <button
+                key={preset}
+                type="button"
+                onClick={() => setFollowThroughPct(preset)}
+                className={`vk-focusable rounded-md px-2 py-1 text-xs font-semibold tabular-nums whitespace-nowrap transition-colors ${
+                  selected
+                    ? "bg-[var(--accent-primary)] text-[var(--text-on-accent)]"
+                    : "bg-[var(--bg-muted)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                }`}
+              >
+                {preset}%
+              </button>
+            );
+          })}
         </div>
 
         <input
+          id={sliderId}
           type="range"
-          min={4}
-          max={96}
-          value={splitPct}
-          aria-label="Drag to compare unprotected baseline vs protected routine dose"
-          onChange={(e) => setSplitPct(Number(e.target.value))}
-          className="vk-focusable absolute inset-0 h-full w-full cursor-ew-resize opacity-0"
+          min={0}
+          max={100}
+          step={5}
+          value={followThroughPct}
+          aria-label="Simulate percentage of recommended routine habits followed today"
+          onChange={(e) => setFollowThroughPct(Number(e.target.value))}
+          className="vk-focusable flex-1 min-w-[140px] cursor-pointer accent-[var(--accent-primary)]"
         />
+
+        <span className="font-mono text-xs font-bold text-[var(--accent-primary)] tabular-nums w-10 text-right shrink-0">
+          {followThroughPct}%
+        </span>
       </div>
 
-      {/* Unclipped 4-Zone Breakdown Ledger Directly Below */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-1 border-t border-[var(--border-subtle)]">
-        {microenvironments.map((m) => (
-          <div key={m.name} className="text-xs space-y-0.5 pt-2">
-            <p className="font-medium text-[var(--text-secondary)] truncate">
-              {m.name}
-            </p>
-            <p className="tabular-nums text-[var(--text-primary)] font-semibold">
-              <span className="font-mono text-[var(--danger-ink)] line-through decoration-[var(--danger-ink)]/60 mr-1.5">
-                {m.baselineUg}
-              </span>
-              <span className="font-mono text-[var(--accent-primary)]">
-                {m.protectedUg}
-              </span>{" "}
-              <span className="text-[var(--accent-primary)]">µg</span>
-            </p>
-          </div>
-        ))}
+      {/* Interactive 4-Zone Breakdown Ledger (Hover/Tap to Spotlight Segments Above) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 pt-3 border-t border-[var(--border-subtle)]">
+        {activeZones.map((z) => {
+          const isSelected = lockedZone === z.name;
+          const isHighlighted = activeZone === z.name;
+          return (
+            <button
+              key={z.name}
+              type="button"
+              aria-pressed={isSelected}
+              onMouseEnter={() => setHoveredZone(z.name)}
+              onMouseLeave={() => setHoveredZone(null)}
+              onFocus={() => setHoveredZone(z.name)}
+              onBlur={() => setHoveredZone(null)}
+              onClick={() => setLockedZone((prev) => (prev === z.name ? null : z.name))}
+              className={`vk-focusable text-left rounded-lg px-2.5 py-2 transition-colors ${
+                isHighlighted
+                  ? "bg-[var(--bg-muted)]/75"
+                  : "hover:bg-[var(--bg-muted)]/45"
+              }`}
+            >
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="flex items-center gap-1.5 min-w-0">
+                  <span
+                    className="h-2 w-2 rounded-full bg-[var(--accent-primary)] shrink-0"
+                    style={{ opacity: 1 - z.idx * 0.14 }}
+                    aria-hidden="true"
+                  />
+                  <span className="text-xs font-medium text-[var(--text-secondary)] truncate">
+                    {z.name}
+                  </span>
+                </span>
+                {z.zoneCutPct > 0 && (
+                  <span className="font-mono text-[11px] font-semibold text-[var(--accent-primary)] tabular-nums shrink-0">
+                    -{z.zoneCutPct}%
+                  </span>
+                )}
+              </div>
+
+              <p className="mt-1 tabular-nums text-xs text-[var(--text-primary)] font-semibold">
+                <span className="font-mono text-[var(--danger-ink)] line-through decoration-[var(--danger-ink)]/60 mr-1.5">
+                  {z.baselineUg}
+                </span>
+                <span className="font-mono text-[var(--accent-primary)]">
+                  {z.currentUg}
+                </span>{" "}
+                <span className="text-[var(--accent-primary)] font-normal">µg</span>
+                {z.savedUg > 0 && (
+                  <span className="ml-1.5 text-[11px] font-normal text-[var(--text-secondary)]">
+                    (<span className="font-mono">-{z.savedUg}</span> saved)
+                  </span>
+                )}
+              </p>
+            </button>
+          );
+        })}
       </div>
     </div>
   );

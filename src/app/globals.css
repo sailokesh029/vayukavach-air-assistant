@@ -322,14 +322,6 @@ body {
   animation: vkWordFlip 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.vk-compare-danger {
-  background: linear-gradient(90deg, var(--danger-tint-soft) 0%, var(--bg-surface) 100%);
-}
-
-.vk-compare-safe {
-  background: linear-gradient(90deg, var(--accent-tint-soft) 0%, var(--bg-surface) 100%);
-}
-
 .no-scrollbar {
   scrollbar-width: none;
   -ms-overflow-style: none;
