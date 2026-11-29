@@ -417,12 +417,15 @@ export function VayuKavachDashboard({
               </div>
             </div>
 
-            <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-3 py-1 text-xs font-medium text-[var(--text-secondary)]">
+            <span className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-3 py-1 text-xs font-medium text-[var(--text-primary)] tabular-nums">
+              <span
+                className="h-2 w-2 rounded-full shrink-0"
+                style={{ backgroundColor: data.telemetry.cpcb.colorHex }}
+                aria-hidden="true"
+              />
               {isAiRefining
-                ? "Syncing live Gemini AI..."
-                : data.audit.mode === "gemini-live"
-                  ? `${data.audit.model} Live`
-                  : "Deterministic Shield Active"}
+                ? "Updating household briefing..."
+                : `${data.telemetry.resolvedName}: AQI ${data.telemetry.cpcb.naqi}`}
             </span>
           </div>
           <ScrollProgressBar />

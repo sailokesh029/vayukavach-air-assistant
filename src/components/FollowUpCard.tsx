@@ -147,8 +147,8 @@ export function FollowUpCard({ formState, resolvedCity }: FollowUpCardProps) {
                 </span>
                 <span className="text-[11px] text-[var(--text-secondary)] tabular-nums">
                   {result.audit.mode === "gemini-live"
-                    ? `${result.audit.model} (${result.audit.latencyMs} ms)`
-                    : `Deterministic Fallback (${result.audit.latencyMs} ms)`}
+                    ? `Live advisory (${result.audit.latencyMs} ms)`
+                    : `Standard protocol (${result.audit.latencyMs} ms)`}
                 </span>
               </div>
               <p className="text-sm text-[var(--text-primary)] leading-relaxed">

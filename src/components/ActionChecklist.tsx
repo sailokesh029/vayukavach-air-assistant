@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type CSSProperties } from "react";
-import { CheckSquare, Home, Leaf, Sparkles, Users } from "lucide-react";
+import { CheckSquare, Home, Leaf, ShieldCheck, Users } from "lucide-react";
 import type { GeminiPlan } from "@/lib/schemas";
 import type { GeminiAuditMetadata } from "@/lib/gemini";
 import {
@@ -81,10 +81,10 @@ export function ActionChecklist({
           <AiSyncStepper />
         ) : (
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1 text-xs font-medium text-[var(--text-secondary)]">
-            <Sparkles className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
+            <ShieldCheck className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
             {auditMode === "gemini-live"
-              ? "Tailored by Gemini AI"
-              : "Instant Rule-Engine Plan"}
+              ? "Live Household Briefing"
+              : "Standard Rule Protocol"}
           </span>
         )}
       </div>
