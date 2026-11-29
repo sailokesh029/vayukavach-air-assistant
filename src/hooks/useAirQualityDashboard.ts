@@ -20,6 +20,13 @@ import {
   buildInstantPreviewPlan,
   type GeminiAuditMetadata,
 } from "@/lib/previewPlan";
+import {
+  extractSafeFetchError,
+  normalizeCityKey,
+  postJsonApi,
+  recordTelemetryAliases,
+  setBoundedCache,
+} from "./dashboardApi";
 
 export interface PlanApiResponse {
   telemetry: CityTelemetry;
@@ -30,41 +37,8 @@ export interface PlanApiResponse {
 
 const DEFAULT_PRESET = HOUSEHOLD_PRESETS[0];
 
-async function postJsonApi(
-  endpoint: "/api/telemetry" | "/api/plan",
-  payload: PlanRequest,
-  signal: AbortSignal
-): Promise<PlanApiResponse> {
-  const res = await fetch(endpoint, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-    signal,
-  });
-
-  const json = await res.json();
-  if (!res.ok) {
-    const fieldMessages = json?.fieldErrors
-      ? Object.values(json.fieldErrors as Record<string, string[] | undefined>)
-          .flat()
-          .filter(Boolean)
-          .join(" ")
-      : "";
-    const message = fieldMessages
-      ? `${json?.error || "Invalid parameters."} ${fieldMessages}`
-      : json?.error || "Unable to fetch air quality plan.";
-    throw new Error(message);
-  }
-
-  return json as PlanApiResponse;
-}
-
-function normalizeCityKey(name: string): string {
-  return name.trim().toLowerCase();
-}
-
 /**
- * Manages client dashboard state, response caching, dual-stage telemetry + AI
+ * Manages dashboard state, bounded response caching, dual-stage telemetry + AI
  * fetching, geolocation resolution, and instant impact/lever recalculation.
  */
 export function useAirQualityDashboard(initialData: PlanApiResponse) {
@@ -92,20 +66,6 @@ export function useAirQualityDashboard(initialData: PlanApiResponse) {
   const cacheRef = useRef<Map<string, PlanApiResponse>>(new Map());
   const telemetryCacheRef = useRef<Map<string, CityTelemetry>>(new Map());
 
-  const recordTelemetryCache = useCallback(
-    (cityKey: string, telemetry: CityTelemetry) => {
-      telemetryCacheRef.current.set(normalizeCityKey(cityKey), telemetry);
-      telemetryCacheRef.current.set(normalizeCityKey(telemetry.city), telemetry);
-      telemetryCacheRef.current.set(
-        normalizeCityKey(telemetry.resolvedName),
-        telemetry
-      );
-    },
-    []
-  );
-
-  // Dispatches Stage 1 (/api/telemetry) + Stage 2 (/api/plan) requests in parallel.
-  // State updates happen strictly inside async callbacks so mount effects remain pure.
   const startDualStageRequests = useCallback(
     (payload: PlanRequest, key: string, offlineFallbackNote?: string) => {
       abortRef.current?.abort();
@@ -117,12 +77,16 @@ export function useAirQualityDashboard(initialData: PlanApiResponse) {
       postJsonApi("/api/telemetry", payload, controller.signal)
         .then((fastRes) => {
           if (controller.signal.aborted || aiResolved) return;
-          recordTelemetryCache(payload.city, fastRes.telemetry);
+          recordTelemetryAliases(
+            telemetryCacheRef.current,
+            payload.city,
+            fastRes.telemetry
+          );
           setSubmittedRequest(payload);
           setData(fastRes);
         })
         .catch(() => {
-          // Keep current or SSR snapshot while Stage 2 resolves
+          // Retain current/SSR snapshot while Stage 2 resolves
         })
         .finally(() => {
           if (abortRef.current === controller) {
@@ -134,8 +98,12 @@ export function useAirQualityDashboard(initialData: PlanApiResponse) {
         .then((aiRes) => {
           if (controller.signal.aborted) return;
           aiResolved = true;
-          recordTelemetryCache(payload.city, aiRes.telemetry);
-          cacheRef.current.set(key, aiRes);
+          recordTelemetryAliases(
+            telemetryCacheRef.current,
+            payload.city,
+            aiRes.telemetry
+          );
+          setBoundedCache(cacheRef.current, key, aiRes);
           setSubmittedRequest(payload);
           setData(aiRes);
           setErrorMsg(null);
@@ -143,10 +111,11 @@ export function useAirQualityDashboard(initialData: PlanApiResponse) {
         .catch((err: unknown) => {
           if (err instanceof DOMException && err.name === "AbortError") return;
           setErrorMsg(
-            err instanceof Error
-              ? err.message
-              : offlineFallbackNote ??
-                  "Unable to reach VayuKavach backend. Check your connection and retry."
+            extractSafeFetchError(
+              err,
+              offlineFallbackNote ??
+                "Unable to reach VayuKavach backend. Check your connection and retry."
+            )
           );
         })
         .finally(() => {
@@ -158,53 +127,45 @@ export function useAirQualityDashboard(initialData: PlanApiResponse) {
 
       return controller;
     },
-    [recordTelemetryCache]
+    []
   );
 
-  const runDualStageFetch = useCallback(
-    (payload: PlanRequest, key: string) => {
-      setIsTelemetryLoading(true);
-      setIsAiRefining(true);
-      setErrorMsg(null);
-      startDualStageRequests(payload, key);
-    },
-    [startDualStageRequests]
-  );
+  const runAiPlanOnly = useCallback((payload: PlanRequest, key: string) => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
 
-  const runAiPlanOnly = useCallback(
-    (payload: PlanRequest, key: string) => {
-      abortRef.current?.abort();
-      const controller = new AbortController();
-      abortRef.current = controller;
+    setIsTelemetryLoading(false);
+    setIsAiRefining(true);
+    setErrorMsg(null);
 
-      setIsTelemetryLoading(false);
-      setIsAiRefining(true);
-      setErrorMsg(null);
-
-      postJsonApi("/api/plan", payload, controller.signal)
-        .then((aiRes) => {
-          if (controller.signal.aborted) return;
-          recordTelemetryCache(payload.city, aiRes.telemetry);
-          cacheRef.current.set(key, aiRes);
-          setData(aiRes);
-          setErrorMsg(null);
-        })
-        .catch((err: unknown) => {
-          if (err instanceof DOMException && err.name === "AbortError") return;
-          setErrorMsg(
-            err instanceof Error
-              ? err.message
-              : "Unable to reach VayuKavach backend. Check your connection and retry."
-          );
-        })
-        .finally(() => {
-          if (abortRef.current === controller) {
-            setIsAiRefining(false);
-          }
-        });
-    },
-    [recordTelemetryCache]
-  );
+    postJsonApi("/api/plan", payload, controller.signal)
+      .then((aiRes) => {
+        if (controller.signal.aborted) return;
+        recordTelemetryAliases(
+          telemetryCacheRef.current,
+          payload.city,
+          aiRes.telemetry
+        );
+        setBoundedCache(cacheRef.current, key, aiRes);
+        setData(aiRes);
+        setErrorMsg(null);
+      })
+      .catch((err: unknown) => {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        setErrorMsg(
+          extractSafeFetchError(
+            err,
+            "Unable to reach VayuKavach backend. Check your connection and retry."
+          )
+        );
+      })
+      .finally(() => {
+        if (abortRef.current === controller) {
+          setIsAiRefining(false);
+        }
+      });
+  }, []);
 
   useEffect(() => {
     const defaultKey = JSON.stringify(DEFAULT_PRESET.payload);
@@ -213,9 +174,7 @@ export function useAirQualityDashboard(initialData: PlanApiResponse) {
       defaultKey,
       "Live update failed; showing calibrated local shield."
     );
-    return () => {
-      controller.abort();
-    };
+    return () => controller.abort();
   }, [startDualStageRequests]);
 
   const loadOrFetchPlan = useCallback(
@@ -259,9 +218,12 @@ export function useAirQualityDashboard(initialData: PlanApiResponse) {
         return;
       }
 
-      runDualStageFetch(payload, key);
+      setIsTelemetryLoading(true);
+      setIsAiRefining(true);
+      setErrorMsg(null);
+      startDualStageRequests(payload, key);
     },
-    [data.telemetry, runAiPlanOnly, runDualStageFetch]
+    [data.telemetry, runAiPlanOnly, startDualStageRequests]
   );
 
   const handleSelectPreset = useCallback(
@@ -350,12 +312,10 @@ export function useAirQualityDashboard(initialData: PlanApiResponse) {
     () => JSON.stringify(formState) !== JSON.stringify(submittedRequest),
     [formState, submittedRequest]
   );
-
   const liveImpact = useMemo(
     () => computeImpactSummary(data.telemetry, submittedRequest, activeLevers),
     [data.telemetry, submittedRequest, activeLevers]
   );
-
   const hourlySeries = useMemo(
     () =>
       computeHourlyDoseComparison(

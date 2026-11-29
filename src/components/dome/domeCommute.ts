@@ -11,11 +11,11 @@ import {
 import type { DomeAnimState } from "./domeMath";
 import {
   drawPolygon,
-  drawVehicleShadow,
   pushBox,
   type DrawableItem,
   type ProjectionContext,
 } from "./domePrimitives";
+import { drawVehicleShadow } from "./domeEntities";
 
 /**
  * Adds the active road or viaduct commute vehicle corresponding to `commuteMode`.

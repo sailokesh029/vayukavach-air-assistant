@@ -13,11 +13,10 @@ import { clamp, rgba, type DomeAnimState } from "./domeMath";
 import {
   drawPolygon,
   pushBox,
-  pushPerson,
-  pushTree,
   type DrawableItem,
   type ProjectionContext,
 } from "./domePrimitives";
+import { pushPerson, pushTree } from "./domeEntities";
 
 /**
  * Adds outer smog-veiled apartment towers, the main Indian apartment building,
