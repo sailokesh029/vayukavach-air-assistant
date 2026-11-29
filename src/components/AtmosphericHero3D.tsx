@@ -53,6 +53,7 @@ export function AtmosphericHero3D({
         inversionRisk: hourRisk,
         naqi: hourNaqi,
         colorHex: hourMeta.colorHex,
+        textColorHex: hourMeta.textColorHex,
       };
     }
   }
@@ -82,7 +83,7 @@ export function AtmosphericHero3D({
                   className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold"
                   style={{
                     backgroundColor: cpcb.surfaceTintHex,
-                    color: cpcb.colorHex,
+                    color: cpcb.textColorHex,
                   }}
                 >
                   {cpcb.naqi > 200 ? (
@@ -157,7 +158,7 @@ export function AtmosphericHero3D({
                 <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
                   <span
                     className="font-mono text-3xl font-bold tabular-nums leading-none"
-                    style={{ color: cpcb.colorHex }}
+                    style={{ color: cpcb.textColorHex }}
                   >
                     <AnimatedNumber value={cpcb.naqi} />
                   </span>
@@ -183,7 +184,7 @@ export function AtmosphericHero3D({
             <div className="grid grid-cols-1 sm:grid-cols-3 border-t border-[var(--border-subtle)] pt-4 gap-4 sm:gap-0 sm:divide-x sm:divide-[var(--border-subtle)]">
               <div className="sm:pr-4">
                 <p className="text-xs text-[var(--text-secondary)]">Best Walk Window</p>
-                <p className="mt-1 text-base font-bold text-[var(--accent-primary)] tabular-nums whitespace-nowrap">
+                <p className="mt-1 text-base font-bold text-[var(--accent-ink)] tabular-nums whitespace-nowrap">
                   <span className="font-mono">{safeWindow.startLabel}</span> to{" "}
                   <span className="font-mono">{safeWindow.endLabel}</span>
                 </p>
@@ -205,7 +206,7 @@ export function AtmosphericHero3D({
                 <p className="text-xs text-[var(--text-secondary)]">Your Zone AQI</p>
                 <p
                   className="mt-1 text-base font-bold tabular-nums whitespace-nowrap"
-                  style={{ color: zone.zoneColorHex }}
+                  style={{ color: zone.zoneTextColorHex }}
                 >
                   <span className="font-mono">
                     <AnimatedNumber value={zone.zoneNaqi} />

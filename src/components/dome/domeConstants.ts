@@ -8,6 +8,7 @@ export interface InspectedHourTelemetry {
   inversionRisk: "HIGH" | "MODERATE" | "LOW";
   naqi: number;
   colorHex: string;
+  textColorHex?: string;
 }
 
 export interface AtmosphericDome3DProps {

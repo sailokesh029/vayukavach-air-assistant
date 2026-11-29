@@ -20,10 +20,12 @@ export interface ActiveZoneExposure {
   indoorPm25: number;
   indoorNaqi: number;
   indoorColorHex: string;
+  indoorTextColorHex: string;
   zonePm25: number;
   zoneNaqi: number;
   zoneCategory: CpcbCategory;
   zoneColorHex: string;
+  zoneTextColorHex: string;
   zoneTintHex: string;
   zoneLabel: string;
   shortModeLabel: string;
@@ -150,10 +152,12 @@ export function computeActiveZoneExposure(
     indoorPm25,
     indoorNaqi,
     indoorColorHex: indoorMeta.colorHex,
+    indoorTextColorHex: indoorMeta.textColorHex,
     zonePm25,
     zoneNaqi,
     zoneCategory: zoneMeta.category,
     zoneColorHex: zoneMeta.colorHex,
+    zoneTextColorHex: zoneMeta.textColorHex,
     zoneTintHex: zoneMeta.surfaceTintHex,
     zoneLabel: labels.zoneLabel,
     shortModeLabel: labels.shortModeLabel,

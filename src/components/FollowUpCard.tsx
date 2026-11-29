@@ -144,7 +144,10 @@ export function FollowUpCard({ formState, resolvedCity }: FollowUpCardProps) {
           )}
 
           {result && (
-            <div className="mt-4 pt-4 border-t border-[var(--border-subtle)] space-y-2">
+            <div
+              aria-live="polite"
+              className="mt-4 pt-4 border-t border-[var(--border-subtle)] space-y-2"
+            >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-[var(--text-primary)]">
                   Q: {result.question}

@@ -10,31 +10,20 @@ import {
   type AtmosphericDome3DProps,
 } from "./domeConstants";
 import { clamp, rgba, type DomeAnimState } from "./domeMath";
+import { pushPerson, pushTree } from "./domeEntities";
 import {
   drawPolygon,
   pushBox,
   type DrawableItem,
   type ProjectionContext,
 } from "./domePrimitives";
-import { pushPerson, pushTree } from "./domeEntities";
 
-/**
- * Adds outer smog-veiled apartment towers, the main Indian apartment building,
- * kitchen bay, veranda balcony, purifier tower, agarbatti ember, trees, and people.
- */
-export function appendArchitectureAndInterior(
+function appendOuterAndMainTowers(
   p: ProjectionContext,
   drawables: DrawableItem[],
-  props: AtmosphericDome3DProps,
   anim: DomeAnimState,
-  lidCompression: number,
-  elapsed: number,
-  reducedMotion: boolean,
-  zoneRgba: (alpha: number) => string
+  lidCompression: number
 ): void {
-  const { ctx, scale, project } = p;
-  const { request: curReq, activeLevers: curLevers } = props;
-
   const outerVeil = clamp(
     0.1 + anim.naqiNorm * (0.28 + 0.16 * lidCompression),
     0.08,
@@ -51,7 +40,7 @@ export function appendArchitectureAndInterior(
     depthBias: -3,
   });
 
-  // Main protected apartment tower + rooftop terrace amenities
+  // Main apartment tower, rooftop parapet, water tank, purifier exhaust & solar array
   pushBox(p, drawables, -4.1, 1.5, 0, 7.6, -5.5, -2.0, BUILDING_PALETTE, "#ABA494", {
     windows: { front: [4, 6], right: [3, 6] },
     depthBias: -1.8,
@@ -68,7 +57,15 @@ export function appendArchitectureAndInterior(
   pushBox(p, drawables, -1.4, 0.9, 7.95, 8.1, -3.1, -2.2, METRO_PALETTE, "#334155", {
     depthBias: -1.05,
   });
+}
 
+function appendKitchenBay(
+  p: ProjectionContext,
+  drawables: DrawableItem[],
+  cookingFuel: AtmosphericDome3DProps["request"]["cookingFuel"],
+  elapsed: number
+): void {
+  const { ctx, scale, project } = p;
   const kitchenQuad = [
     project(-0.9, 0.4, -1.97),
     project(1.15, 0.4, -1.97),
@@ -76,17 +73,17 @@ export function appendArchitectureAndInterior(
     project(-0.9, 2.05, -1.97),
   ];
   const kitchenCenter = project(0.12, 1.2, -1.97);
+
   drawables.push({
     depth: kitchenCenter[2] - 0.5,
     draw: () => {
-      const isInduction = curReq.cookingFuel === "electric_induction";
+      const isInduction = cookingFuel === "electric_induction";
       const bayFill = isInduction
         ? "rgba(14, 165, 233, 0.34)"
-        : curReq.cookingFuel === "lpg_with_exhaust"
+        : cookingFuel === "lpg_with_exhaust"
           ? "rgba(245, 158, 11, 0.42)"
           : "rgba(234, 88, 12, 0.55)";
-      const bayStroke = isInduction ? "#0284C7" : "#EA580C";
-      drawPolygon(ctx, kitchenQuad, bayFill, bayStroke, 1.2);
+      drawPolygon(ctx, kitchenQuad, bayFill, isInduction ? "#0284C7" : "#EA580C", 1.2);
       ctx.fillStyle = isInduction
         ? "rgba(15, 118, 110, 0.85)"
         : "rgba(249, 115, 22, 0.9)";
@@ -102,30 +99,42 @@ export function appendArchitectureAndInterior(
     },
   });
 
-  if (curReq.cookingFuel === "lpg_with_exhaust") {
-    pushBox(p, drawables, 1.5, 2.25, 1.75, 2.55, -3.9, -3.2, OUTER_TOWER_PALETTE, "#64748B", {
-      depthBias: 0.2,
-    });
-    const ventOut = project(2.3, 2.25, -3.55);
-    drawables.push({
-      depth: ventOut[2] + 0.3,
-      draw: () => {
-        for (let idx = 0; idx < 4; idx++) {
-          const phase = (elapsed * 1.1 + idx * 0.25) % 1;
-          ctx.fillStyle = `rgba(120, 113, 108, ${(1 - phase) * 0.52})`;
-          ctx.beginPath();
-          ctx.arc(
-            ventOut[0] + phase * scale * 1.4,
-            ventOut[1] - phase * scale * 0.9,
-            (0.14 + phase * 0.16) * scale,
-            0,
-            Math.PI * 2
-          );
-          ctx.fill();
-        }
-      },
-    });
-  }
+  if (cookingFuel !== "lpg_with_exhaust") return;
+
+  pushBox(p, drawables, 1.5, 2.25, 1.75, 2.55, -3.9, -3.2, OUTER_TOWER_PALETTE, "#64748B", {
+    depthBias: 0.2,
+  });
+  const ventOut = project(2.3, 2.25, -3.55);
+  drawables.push({
+    depth: ventOut[2] + 0.3,
+    draw: () => {
+      for (let idx = 0; idx < 4; idx++) {
+        const phase = (elapsed * 1.1 + idx * 0.25) % 1;
+        ctx.fillStyle = `rgba(120, 113, 108, ${(1 - phase) * 0.52})`;
+        ctx.beginPath();
+        ctx.arc(
+          ventOut[0] + phase * scale * 1.4,
+          ventOut[1] - phase * scale * 0.9,
+          (0.14 + phase * 0.16) * scale,
+          0,
+          Math.PI * 2
+        );
+        ctx.fill();
+      }
+    },
+  });
+}
+
+function appendBalconyZone(
+  p: ProjectionContext,
+  drawables: DrawableItem[],
+  props: AtmosphericDome3DProps,
+  anim: DomeAnimState,
+  elapsed: number,
+  reducedMotion: boolean
+): void {
+  const { ctx, scale, project } = p;
+  const { request: curReq } = props;
 
   pushBox(
     p,
@@ -134,22 +143,12 @@ export function appendArchitectureAndInterior(
     { ...BUILDING_PALETTE, top: "#ECE7DC" },
     "#ABA494"
   );
-  pushBox(
-    p,
-    drawables,
-    -3.7, -0.7, 4.02, 4.92, -0.3, -0.2,
-    BALCONY_SHIELD_PALETTE,
-    "rgba(15, 118, 110, 0.6)",
-    { depthBias: 0.45 }
-  );
-  pushBox(
-    p,
-    drawables,
-    -3.7, -3.6, 4.02, 4.92, -2.0, -0.2,
-    BALCONY_SHIELD_PALETTE,
-    "rgba(15, 118, 110, 0.6)",
-    { depthBias: 0.2 }
-  );
+  pushBox(p, drawables, -3.7, -0.7, 4.02, 4.92, -0.3, -0.2, BALCONY_SHIELD_PALETTE, "rgba(15, 118, 110, 0.6)", {
+    depthBias: 0.45,
+  });
+  pushBox(p, drawables, -3.7, -3.6, 4.02, 4.92, -2.0, -0.2, BALCONY_SHIELD_PALETTE, "rgba(15, 118, 110, 0.6)", {
+    depthBias: 0.2,
+  });
 
   if (curReq.commuteMode === "wfh") {
     pushBox(p, drawables, -2.15, -1.25, 4.02, 4.42, -1.35, -0.75, BUILDING_PALETTE, "#0F766E", {
@@ -169,12 +168,8 @@ export function appendArchitectureAndInterior(
     drawables.push({
       depth: ventPt[2] + 0.65,
       draw: () => {
-        const glowR =
-          (0.44 + (reducedMotion ? 0 : Math.sin(elapsed * 3) * 0.09)) * scale;
-        const g = ctx.createRadialGradient(
-          ventPt[0], ventPt[1], 0,
-          ventPt[0], ventPt[1], glowR
-        );
+        const glowR = (0.44 + (reducedMotion ? 0 : Math.sin(elapsed * 3) * 0.09)) * scale;
+        const g = ctx.createRadialGradient(ventPt[0], ventPt[1], 0, ventPt[0], ventPt[1], glowR);
         g.addColorStop(0, `rgba(45, 212, 191, ${0.82 * anim.purifierMix})`);
         g.addColorStop(1, "rgba(15, 118, 110, 0)");
         ctx.fillStyle = g;
@@ -190,8 +185,7 @@ export function appendArchitectureAndInterior(
     drawables.push({
       depth: emberPt[2] + 0.55,
       draw: () => {
-        const smokeScale =
-          (0.45 + 0.55 * (1 - anim.sealMix * 0.7)) * anim.agarbattiMix;
+        const smokeScale = (0.45 + 0.55 * (1 - anim.sealMix * 0.7)) * anim.agarbattiMix;
         ctx.fillStyle = rgba(EMBER_RGB, 0.95 * anim.agarbattiMix);
         ctx.beginPath();
         ctx.arc(emberPt[0], emberPt[1], Math.max(2.2, scale * 0.13), 0, Math.PI * 2);
@@ -203,9 +197,7 @@ export function appendArchitectureAndInterior(
           ctx.beginPath();
           for (let stepIdx = 0; stepIdx <= 8; stepIdx++) {
             const frac = stepIdx / 8;
-            const sx =
-              emberPt[0] +
-              Math.sin(elapsed * 2.2 + frac * 5 + strand * 1.8) * scale * 0.28 * frac;
+            const sx = emberPt[0] + Math.sin(elapsed * 2.2 + frac * 5 + strand * 1.8) * scale * 0.28 * frac;
             const sy = emberPt[1] - frac * scale * (1.2 + 1.1 * smokeScale);
             if (stepIdx === 0) ctx.moveTo(sx, sy);
             else ctx.lineTo(sx, sy);
@@ -215,6 +207,27 @@ export function appendArchitectureAndInterior(
       },
     });
   }
+}
+
+/**
+ * Adds outer veiled apartment silhouettes, protected tower, kitchen bay,
+ * balcony features, and courtyard family residents inside the diorama.
+ */
+export function appendArchitectureAndInterior(
+  p: ProjectionContext,
+  drawables: DrawableItem[],
+  props: AtmosphericDome3DProps,
+  anim: DomeAnimState,
+  lidCompression: number,
+  elapsed: number,
+  reducedMotion: boolean,
+  zoneRgba: (alpha: number) => string
+): void {
+  const { request: curReq, activeLevers: curLevers } = props;
+
+  appendOuterAndMainTowers(p, drawables, anim, lidCompression);
+  appendKitchenBay(p, drawables, curReq.cookingFuel, elapsed);
+  appendBalconyZone(p, drawables, props, anim, elapsed, reducedMotion);
 
   pushBox(p, drawables, 1.6, 6.4, 0, 0.18, -0.2, 4.2, COURTYARD_PALETTE, "rgba(15, 118, 110, 0.85)", {
     depthBias: 0.15,
@@ -238,9 +251,7 @@ export function appendArchitectureAndInterior(
   if (curReq.commuteMode === "walk_cycle") {
     pushPerson(p, drawables, 3.65, 0.18, 3.3, 1.28, "#0F766E", "#18181B", {
       ringRadius: 0.88,
-      ringStroke: curLevers.commuteShield
-        ? "rgba(15, 118, 110, 0.92)"
-        : zoneRgba(0.92),
+      ringStroke: curLevers.commuteShield ? "rgba(15, 118, 110, 0.92)" : zoneRgba(0.92),
     });
   }
 }

@@ -77,10 +77,6 @@ export interface HourlyDosePoint {
   inSafeWindow: boolean;
 }
 
-/**
- * Computes weekly greenhouse gas savings (kg CO2e/week) from active transit,
- * clean cooking, and zero indoor combustion choices.
- */
 function computeWeeklyCo2eSavings(
   request: PlanRequest,
   levers: ActiveLevers
@@ -92,16 +88,85 @@ function computeWeeklyCo2eSavings(
   if (levers.wetSealZeroBurn && request.usesIncenseOrCoils) {
     saved += CO2E_ZERO_BURN_KG_WK;
   }
-  if (
-    levers.kitchenTadkaProtocol &&
-    request.cookingFuel !== "electric_induction"
-  ) {
+  if (levers.kitchenTadkaProtocol && request.cookingFuel !== "electric_induction") {
     saved += CO2E_KITCHEN_LID_KG_WK;
   }
   if (levers.shiftWalkWindow) {
     saved += CO2E_WALK_SHIFT_KG_WK;
   }
   return round1(saved);
+}
+
+function computeZoneBreakdowns(
+  telemetry: CityTelemetry,
+  request: PlanRequest,
+  levers: ActiveLevers
+): MicroenvironmentBreakdown[] {
+  const meanAmbient =
+    telemetry.hourly.reduce((sum, h) => sum + h.pm25, 0) /
+    Math.max(1, telemetry.hourly.length);
+  const morningHours = telemetry.hourly.filter(
+    (h) => h.hourOfDay >= 6 && h.hourOfDay <= 9
+  );
+  const morningMean =
+    morningHours.length > 0
+      ? morningHours.reduce((s, h) => s + h.pm25, 0) / morningHours.length
+      : meanAmbient;
+
+  const isWfh = request.commuteMode === "wfh";
+  const indoorHours = isWfh ? INDOOR_HOURS_WFH : INDOOR_HOURS_COMMUTE;
+  const baseIo = getIndoorIoRatio(request.hasPurifier, false);
+  const protIo = getIndoorIoRatio(request.hasPurifier, levers.wetSealZeroBurn);
+
+  const baseIncense = request.usesIncenseOrCoils ? INCENSE_PENALTY_UG_M3 : 0;
+  const protIncense =
+    request.usesIncenseOrCoils && !levers.wetSealZeroBurn ? INCENSE_PENALTY_UG_M3 : 0;
+
+  const baseCooking = COOKING_SPIKE_UG_M3[request.cookingFuel];
+  const protCooking = levers.kitchenTadkaProtocol
+    ? baseCooking * KITCHEN_TADKA_REDUCTION
+    : baseCooking;
+
+  const commuteHours = isWfh ? 0 : COMMUTE_HOURS;
+  const commuteVent = COMMUTE_VENTILATION_M3_PER_HR[request.commuteMode];
+  const baseCommuteMult = COMMUTE_EXPOSURE_MULTIPLIER[request.commuteMode];
+  const protCommuteMult = levers.commuteShield
+    ? Math.min(baseCommuteMult, PROTECTED_COMMUTE_CAP)
+    : baseCommuteMult;
+
+  const protOutdoorConc = levers.shiftWalkWindow
+    ? telemetry.safeWindow.avgPm25
+    : morningMean;
+  const outdoorMaskFactor = levers.commuteShield ? N95_OUTDOOR_FACTOR : 1.0;
+
+  return [
+    {
+      name: "Indoor Living & Sleep",
+      hours: indoorHours,
+      baselineUg: Math.round((meanAmbient * baseIo + baseIncense) * INDOOR_VENT_M3_PER_HR * indoorHours),
+      protectedUg: Math.round((meanAmbient * protIo + protIncense) * INDOOR_VENT_M3_PER_HR * indoorHours),
+    },
+    {
+      name: "Kitchen & Tadka",
+      hours: KITCHEN_HOURS,
+      baselineUg: Math.round((meanAmbient * baseIo + baseCooking) * KITCHEN_VENT_M3_PER_HR * KITCHEN_HOURS),
+      protectedUg: Math.round((meanAmbient * protIo + protCooking) * KITCHEN_VENT_M3_PER_HR * KITCHEN_HOURS),
+    },
+    {
+      name: "Daily Commute",
+      hours: commuteHours,
+      baselineUg: Math.round(meanAmbient * baseCommuteMult * commuteVent * commuteHours),
+      protectedUg: Math.round(meanAmbient * protCommuteMult * commuteVent * commuteHours),
+    },
+    {
+      name: "Outdoor Walk / Errands",
+      hours: OUTDOOR_WALK_HOURS,
+      baselineUg: Math.round(morningMean * OUTDOOR_WALK_VENT_M3_PER_HR * OUTDOOR_WALK_HOURS),
+      protectedUg: Math.round(
+        protOutdoorConc * outdoorMaskFactor * OUTDOOR_WALK_VENT_M3_PER_HR * OUTDOOR_WALK_HOURS
+      ),
+    },
+  ];
 }
 
 /**
@@ -114,79 +179,14 @@ export function computeImpactSummary(
   request: PlanRequest,
   levers: ActiveLevers
 ): ImpactSummary {
-  const meanAmbient =
-    telemetry.hourly.reduce((sum, h) => sum + h.pm25, 0) /
-    Math.max(1, telemetry.hourly.length);
-
-  const morningHours = telemetry.hourly.filter(
-    (h) => h.hourOfDay >= 6 && h.hourOfDay <= 9
+  const microenvironments = computeZoneBreakdowns(telemetry, request, levers);
+  const baselineDailyInhaledUg = microenvironments.reduce(
+    (sum, zone) => sum + zone.baselineUg,
+    0
   );
-  const morningMean =
-    morningHours.length > 0
-      ? morningHours.reduce((s, h) => s + h.pm25, 0) / morningHours.length
-      : meanAmbient;
-
-  const isWfh = request.commuteMode === "wfh";
-  const indoorHours = isWfh ? INDOOR_HOURS_WFH : INDOOR_HOURS_COMMUTE;
-  const baseIoRatio = getIndoorIoRatio(request.hasPurifier, false);
-  const protIoRatio = getIndoorIoRatio(
-    request.hasPurifier,
-    levers.wetSealZeroBurn
-  );
-
-  const baseIncense = request.usesIncenseOrCoils ? INCENSE_PENALTY_UG_M3 : 0;
-  const protIncense =
-    request.usesIncenseOrCoils && !levers.wetSealZeroBurn
-      ? INCENSE_PENALTY_UG_M3
-      : 0;
-
-  const baseIndoorUg =
-    (meanAmbient * baseIoRatio + baseIncense) * INDOOR_VENT_M3_PER_HR * indoorHours;
-  const protIndoorUg =
-    (meanAmbient * protIoRatio + protIncense) * INDOOR_VENT_M3_PER_HR * indoorHours;
-
-  const baseCookingSpike = COOKING_SPIKE_UG_M3[request.cookingFuel];
-  const protCookingSpike = levers.kitchenTadkaProtocol
-    ? baseCookingSpike * KITCHEN_TADKA_REDUCTION
-    : baseCookingSpike;
-
-  const baseKitchenUg =
-    (meanAmbient * baseIoRatio + baseCookingSpike) *
-    KITCHEN_VENT_M3_PER_HR *
-    KITCHEN_HOURS;
-  const protKitchenUg =
-    (meanAmbient * protIoRatio + protCookingSpike) *
-    KITCHEN_VENT_M3_PER_HR *
-    KITCHEN_HOURS;
-
-  const commuteHours = isWfh ? 0 : COMMUTE_HOURS;
-  const commuteVent = COMMUTE_VENTILATION_M3_PER_HR[request.commuteMode];
-  const baseCommuteMult = COMMUTE_EXPOSURE_MULTIPLIER[request.commuteMode];
-  const protCommuteMult = levers.commuteShield
-    ? Math.min(baseCommuteMult, PROTECTED_COMMUTE_CAP)
-    : baseCommuteMult;
-
-  const baseCommuteUg = meanAmbient * baseCommuteMult * commuteVent * commuteHours;
-  const protCommuteUg = meanAmbient * protCommuteMult * commuteVent * commuteHours;
-
-  const protOutdoorConc = levers.shiftWalkWindow
-    ? telemetry.safeWindow.avgPm25
-    : morningMean;
-  const outdoorMaskFactor = levers.commuteShield ? N95_OUTDOOR_FACTOR : 1.0;
-
-  const baseOutdoorUg =
-    morningMean * OUTDOOR_WALK_VENT_M3_PER_HR * OUTDOOR_WALK_HOURS;
-  const protOutdoorUg =
-    protOutdoorConc *
-    outdoorMaskFactor *
-    OUTDOOR_WALK_VENT_M3_PER_HR *
-    OUTDOOR_WALK_HOURS;
-
-  const baselineDailyInhaledUg = Math.round(
-    baseIndoorUg + baseKitchenUg + baseCommuteUg + baseOutdoorUg
-  );
-  const protectedDailyInhaledUg = Math.round(
-    protIndoorUg + protKitchenUg + protCommuteUg + protOutdoorUg
+  const protectedDailyInhaledUg = microenvironments.reduce(
+    (sum, zone) => sum + zone.protectedUg,
+    0
   );
   const dailyDoseSavedUg = Math.max(
     0,
@@ -215,32 +215,7 @@ export function computeImpactSummary(
       Math.max(0, baselineCigarettesPerDay - protectedCigarettesPerDay)
     ),
     weeklyCo2eSavedKg: computeWeeklyCo2eSavings(request, levers),
-    microenvironments: [
-      {
-        name: "Indoor Living & Sleep",
-        hours: indoorHours,
-        baselineUg: Math.round(baseIndoorUg),
-        protectedUg: Math.round(protIndoorUg),
-      },
-      {
-        name: "Kitchen & Tadka",
-        hours: KITCHEN_HOURS,
-        baselineUg: Math.round(baseKitchenUg),
-        protectedUg: Math.round(protKitchenUg),
-      },
-      {
-        name: "Daily Commute",
-        hours: commuteHours,
-        baselineUg: Math.round(baseCommuteUg),
-        protectedUg: Math.round(protCommuteUg),
-      },
-      {
-        name: "Outdoor Walk / Errands",
-        hours: OUTDOOR_WALK_HOURS,
-        baselineUg: Math.round(baseOutdoorUg),
-        protectedUg: Math.round(protOutdoorUg),
-      },
-    ],
+    microenvironments,
   };
 }
 

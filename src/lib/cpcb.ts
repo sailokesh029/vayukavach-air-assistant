@@ -44,6 +44,7 @@ export interface CpcbAssessment {
   naqi: number;
   category: CpcbCategory;
   colorHex: string;
+  textColorHex: string;
   surfaceTintHex: string;
   dominantPollutant: PollutantKey;
   healthAdvisory: string;
@@ -181,6 +182,7 @@ export function computeCpcbNaqi(
     naqi,
     category: meta.category,
     colorHex: meta.colorHex,
+    textColorHex: meta.textColorHex,
     surfaceTintHex: meta.surfaceTintHex,
     dominantPollutant: dominant.pollutant,
     healthAdvisory: meta.advisory,

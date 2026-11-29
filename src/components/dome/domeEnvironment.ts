@@ -7,6 +7,33 @@ import {
 import { clamp, type DomeAnimState } from "./domeMath";
 import { drawPolygon, type ProjectionContext } from "./domePrimitives";
 
+function strokeMaskedArcPoints(
+  ctx: CanvasRenderingContext2D,
+  pts: Array<[number, number, number]>,
+  centerZ: number,
+  backHalf: boolean,
+  strokeStyle: string,
+  lineWidth: number
+): void {
+  ctx.beginPath();
+  let started = false;
+  for (const pt of pts) {
+    if ((pt[2] < centerZ) === backHalf) {
+      if (!started) {
+        ctx.moveTo(pt[0], pt[1]);
+        started = true;
+      } else {
+        ctx.lineTo(pt[0], pt[1]);
+      }
+    } else {
+      started = false;
+    }
+  }
+  ctx.strokeStyle = strokeStyle;
+  ctx.lineWidth = lineWidth;
+  ctx.stroke();
+}
+
 /**
  * Draws sky backdrop, ambient outer smog aura, 3D stone plinth bevel rim,
  * outer southern highway, and protected dome base pad.
@@ -74,7 +101,6 @@ export function drawEnvironmentBackdrop(
   }
 
   drawPolygon(ctx, topRim, "#EBE6DC", "#CEC7B7", 1.1);
-
   drawPolygon(
     ctx,
     [
@@ -113,10 +139,9 @@ export function drawEnvironmentBackdrop(
 
   if (!reducedMotion) {
     const pulse = (elapsed * 0.45) % 1;
-    const ringR = 1.2 + pulse * (DOME_RADIUS - 1.4);
     drawPolygon(
       ctx,
-      circlePoints(ringR, 0.03, 0, DOME_CENTER_Z),
+      circlePoints(1.2 + pulse * (DOME_RADIUS - 1.4), 0.03, 0, DOME_CENTER_Z),
       null,
       `rgba(15, 118, 110, ${(1 - pulse) * (0.26 + 0.2 * anim.purifierMix)})`,
       1.2
@@ -148,62 +173,37 @@ export function drawDomeArcRibs(
   backHalf: boolean
 ): void {
   const { ctx, project, circlePoints } = p;
+  const latStroke = backHalf
+    ? "rgba(15, 118, 110, 0.14)"
+    : "rgba(15, 118, 110, 0.28)";
+  const merStroke = backHalf
+    ? "rgba(15, 118, 110, 0.14)"
+    : "rgba(15, 118, 110, 0.30)";
+  const width = backHalf ? 0.7 : 0.9;
+
   for (const deg of [24, 50, 72]) {
     const lat = deg * DEG_TO_RAD;
-    const r = DOME_RADIUS * Math.cos(lat) * domeBreath;
-    const y = DOME_RADIUS * Math.sin(lat) * domeBreath;
-    const pts = circlePoints(r, y, 0, DOME_CENTER_Z, 48);
-    ctx.beginPath();
-    let started = false;
-    for (const pt of pts) {
-      const isBack = pt[2] < domeScreenCenterZ;
-      if (isBack === backHalf) {
-        if (!started) {
-          ctx.moveTo(pt[0], pt[1]);
-          started = true;
-        } else {
-          ctx.lineTo(pt[0], pt[1]);
-        }
-      } else {
-        started = false;
-      }
-    }
-    ctx.strokeStyle = backHalf
-      ? "rgba(15, 118, 110, 0.14)"
-      : "rgba(15, 118, 110, 0.28)";
-    ctx.lineWidth = backHalf ? 0.7 : 0.9;
-    ctx.stroke();
+    const pts = circlePoints(
+      DOME_RADIUS * Math.cos(lat) * domeBreath,
+      DOME_RADIUS * Math.sin(lat) * domeBreath,
+      0,
+      DOME_CENTER_Z,
+      48
+    );
+    strokeMaskedArcPoints(ctx, pts, domeScreenCenterZ, backHalf, latStroke, width);
   }
 
   for (let m = 0; m < 4; m++) {
     const phi = (m * Math.PI) / 4;
-    ctx.beginPath();
-    let started = false;
-    for (let s = 0; s <= 24; s++) {
+    const pts = Array.from({ length: 25 }, (_, s) => {
       const theta = (s / 24) * Math.PI;
-      const px = DOME_RADIUS * Math.cos(theta) * Math.cos(phi) * domeBreath;
-      const py = DOME_RADIUS * Math.sin(theta) * domeBreath;
-      const pz =
-        DOME_CENTER_Z +
-        DOME_RADIUS * Math.cos(theta) * Math.sin(phi) * domeBreath;
-      const pt = project(px, py, pz);
-      const isBack = pt[2] < domeScreenCenterZ;
-      if (isBack === backHalf) {
-        if (!started) {
-          ctx.moveTo(pt[0], pt[1]);
-          started = true;
-        } else {
-          ctx.lineTo(pt[0], pt[1]);
-        }
-      } else {
-        started = false;
-      }
-    }
-    ctx.strokeStyle = backHalf
-      ? "rgba(15, 118, 110, 0.14)"
-      : "rgba(15, 118, 110, 0.30)";
-    ctx.lineWidth = backHalf ? 0.7 : 0.9;
-    ctx.stroke();
+      return project(
+        DOME_RADIUS * Math.cos(theta) * Math.cos(phi) * domeBreath,
+        DOME_RADIUS * Math.sin(theta) * domeBreath,
+        DOME_CENTER_Z + DOME_RADIUS * Math.cos(theta) * Math.sin(phi) * domeBreath
+      );
+    });
+    strokeMaskedArcPoints(ctx, pts, domeScreenCenterZ, backHalf, merStroke, width);
   }
 }
 

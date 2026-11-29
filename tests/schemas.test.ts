@@ -66,6 +66,15 @@ describe("Phase 1 Schemas & Locked Domain Invariants", () => {
       question: "hi",
     });
     expect(tooShort.success).toBe(false);
+
+    const controlChars = FollowUpRequestSchema.safeParse({
+      ...HOUSEHOLD_PRESETS[0].payload,
+      question: "Safe\u0000\n\twalk\u0007time?",
+    });
+    expect(controlChars.success).toBe(true);
+    if (controlChars.success) {
+      expect(controlChars.data.question).toBe("Safe walk time?");
+    }
   });
 
   it("scopes GRAP stages strictly to Delhi-NCR cities", () => {

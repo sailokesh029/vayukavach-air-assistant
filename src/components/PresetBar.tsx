@@ -146,7 +146,7 @@ export function PresetBar({
               ref={cityTrackRef}
               role="group"
               aria-label="Preset cities"
-              className="relative flex flex-nowrap items-center gap-1 rounded-full bg-[var(--bg-muted)]/75 p-1 overflow-x-auto no-scrollbar"
+              className="relative flex flex-wrap items-center gap-1 rounded-2xl sm:rounded-full bg-[var(--bg-muted)]/75 p-1"
             >
               <span
                 ref={cityPillRef}
@@ -228,7 +228,7 @@ export function PresetBar({
               ref={modeTrackRef}
               role="group"
               aria-label="Primary commute mode"
-              className="relative flex flex-nowrap items-center gap-1 rounded-full bg-[var(--bg-muted)]/60 p-1 overflow-x-auto no-scrollbar"
+              className="relative flex flex-wrap items-center gap-1 rounded-2xl sm:rounded-full bg-[var(--bg-muted)]/60 p-1"
             >
               <span
                 ref={modePillRef}
@@ -265,7 +265,7 @@ export function PresetBar({
           <div
             role="group"
             aria-label="Household quick settings"
-            className="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full"
+            className="flex flex-wrap items-center gap-1.5 max-w-full"
           >
             {quickToggles.map((toggle) => {
               const Icon = toggle.icon;

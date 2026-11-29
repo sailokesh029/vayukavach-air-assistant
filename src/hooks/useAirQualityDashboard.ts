@@ -45,15 +45,12 @@ export function useAirQualityDashboard(initialData: PlanApiResponse) {
   const [activePresetId, setActivePresetId] = useState<
     HouseholdPreset["id"] | "custom"
   >(DEFAULT_PRESET.id);
-  const [formState, setFormState] = useState<PlanRequest>(
-    DEFAULT_PRESET.payload
-  );
+  const [formState, setFormState] = useState<PlanRequest>(DEFAULT_PRESET.payload);
   const [submittedRequest, setSubmittedRequest] = useState<PlanRequest>(
     DEFAULT_PRESET.payload
   );
-  const [activeLevers, setActiveLevers] = useState<ActiveLevers>(
-    DEFAULT_ACTIVE_LEVERS
-  );
+  const [activeLevers, setActiveLevers] =
+    useState<ActiveLevers>(DEFAULT_ACTIVE_LEVERS);
   const [data, setData] = useState<PlanApiResponse>(initialData);
   const [isTelemetryLoading, setIsTelemetryLoading] = useState(false);
   const [isAiRefining, setIsAiRefining] = useState(true);
@@ -66,116 +63,119 @@ export function useAirQualityDashboard(initialData: PlanApiResponse) {
   const cacheRef = useRef<Map<string, PlanApiResponse>>(new Map());
   const telemetryCacheRef = useRef<Map<string, CityTelemetry>>(new Map());
 
+  const fetchPlanEndpoint = useCallback(
+    async (
+      payload: PlanRequest,
+      key: string,
+      controller: AbortController,
+      syncSubmitted: boolean,
+      fallbackMsg: string
+    ) => {
+      try {
+        const aiRes = await postJsonApi("/api/plan", payload, controller.signal);
+        if (controller.signal.aborted) return;
+        recordTelemetryAliases(telemetryCacheRef.current, payload.city, aiRes.telemetry);
+        setBoundedCache(cacheRef.current, key, aiRes);
+        if (syncSubmitted) setSubmittedRequest(payload);
+        setData(aiRes);
+        setErrorMsg(null);
+      } catch (err: unknown) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        setErrorMsg(extractSafeFetchError(err, fallbackMsg));
+      } finally {
+        if (abortRef.current === controller) {
+          setIsTelemetryLoading(false);
+          setIsAiRefining(false);
+        }
+      }
+    },
+    []
+  );
+
   const startDualStageRequests = useCallback(
-    (payload: PlanRequest, key: string, offlineFallbackNote?: string) => {
+    (payload: PlanRequest, key: string) => {
       abortRef.current?.abort();
       const controller = new AbortController();
       abortRef.current = controller;
 
-      let aiResolved = false;
+      void fetchPlanEndpoint(
+        payload,
+        key,
+        controller,
+        true,
+        "Unable to reach VayuKavach backend. Check your connection and retry."
+      );
 
-      postJsonApi("/api/telemetry", payload, controller.signal)
-        .then((fastRes) => {
-          if (controller.signal.aborted || aiResolved) return;
+      void (async () => {
+        try {
+          const fastRes = await postJsonApi(
+            "/api/telemetry",
+            payload,
+            controller.signal
+          );
+          if (controller.signal.aborted) return;
           recordTelemetryAliases(
             telemetryCacheRef.current,
             payload.city,
             fastRes.telemetry
           );
           setSubmittedRequest(payload);
-          setData(fastRes);
-        })
-        .catch(() => {
-          // Retain current/SSR snapshot while Stage 2 resolves
-        })
-        .finally(() => {
-          if (abortRef.current === controller) {
-            setIsTelemetryLoading(false);
-          }
-        });
-
-      postJsonApi("/api/plan", payload, controller.signal)
-        .then((aiRes) => {
-          if (controller.signal.aborted) return;
-          aiResolved = true;
-          recordTelemetryAliases(
-            telemetryCacheRef.current,
-            payload.city,
-            aiRes.telemetry
+          setData((prev) =>
+            prev.audit.mode === "gemini-live" &&
+            normalizeCityKey(prev.telemetry.city) === normalizeCityKey(payload.city)
+              ? prev
+              : fastRes
           );
-          setBoundedCache(cacheRef.current, key, aiRes);
-          setSubmittedRequest(payload);
-          setData(aiRes);
-          setErrorMsg(null);
-        })
-        .catch((err: unknown) => {
-          if (err instanceof DOMException && err.name === "AbortError") return;
-          setErrorMsg(
-            extractSafeFetchError(
-              err,
-              offlineFallbackNote ??
-                "Unable to reach VayuKavach backend. Check your connection and retry."
-            )
-          );
-        })
-        .finally(() => {
-          if (abortRef.current === controller) {
-            setIsTelemetryLoading(false);
-            setIsAiRefining(false);
-          }
-        });
-
-      return controller;
+        } catch {
+          // Keep SSR or Stage 2 plan if fast telemetry preview aborts or times out
+        } finally {
+          if (abortRef.current === controller) setIsTelemetryLoading(false);
+        }
+      })();
     },
-    []
+    [fetchPlanEndpoint]
   );
 
-  const runAiPlanOnly = useCallback((payload: PlanRequest, key: string) => {
-    abortRef.current?.abort();
+  useEffect(() => {
     const controller = new AbortController();
     abortRef.current = controller;
-
-    setIsTelemetryLoading(false);
-    setIsAiRefining(true);
-    setErrorMsg(null);
-
-    postJsonApi("/api/plan", payload, controller.signal)
-      .then((aiRes) => {
-        if (controller.signal.aborted) return;
-        recordTelemetryAliases(
-          telemetryCacheRef.current,
-          payload.city,
-          aiRes.telemetry
-        );
-        setBoundedCache(cacheRef.current, key, aiRes);
-        setData(aiRes);
-        setErrorMsg(null);
-      })
-      .catch((err: unknown) => {
-        if (err instanceof DOMException && err.name === "AbortError") return;
-        setErrorMsg(
-          extractSafeFetchError(
-            err,
-            "Unable to reach VayuKavach backend. Check your connection and retry."
-          )
-        );
-      })
-      .finally(() => {
-        if (abortRef.current === controller) {
-          setIsAiRefining(false);
-        }
-      });
-  }, []);
-
-  useEffect(() => {
     const defaultKey = JSON.stringify(DEFAULT_PRESET.payload);
-    const controller = startDualStageRequests(
-      DEFAULT_PRESET.payload,
-      defaultKey,
-      "Live update failed; showing calibrated local shield."
-    );
+
+    const runInitialSync = async () => {
+      await Promise.allSettled([
+        (async () => {
+          try {
+            const fastRes = await postJsonApi(
+              "/api/telemetry",
+              DEFAULT_PRESET.payload,
+              controller.signal
+            );
+            if (controller.signal.aborted) return;
+            recordTelemetryAliases(
+              telemetryCacheRef.current,
+              DEFAULT_PRESET.payload.city,
+              fastRes.telemetry
+            );
+            setData((prev) =>
+              prev.audit.mode === "gemini-live" ? prev : fastRes
+            );
+          } catch {
+            // Retain SSR snapshot while live plan settles
+          }
+        })(),
+        fetchPlanEndpoint(
+          DEFAULT_PRESET.payload,
+          defaultKey,
+          controller,
+          true,
+          "Live update failed; showing calibrated local shield."
+        ),
+      ]);
+    };
+
+    void runInitialSync();
     return () => controller.abort();
-  }, [startDualStageRequests]);
+  }, [fetchPlanEndpoint]);
 
   const loadOrFetchPlan = useCallback(
     (payload: PlanRequest, nextLevers: ActiveLevers) => {
@@ -214,7 +214,19 @@ export function useAirQualityDashboard(initialData: PlanApiResponse) {
           plan: previewPlan,
           audit: previewAudit,
         });
-        runAiPlanOnly(payload, key);
+        abortRef.current?.abort();
+        const controller = new AbortController();
+        abortRef.current = controller;
+        setIsTelemetryLoading(false);
+        setIsAiRefining(true);
+        setErrorMsg(null);
+        void fetchPlanEndpoint(
+          payload,
+          key,
+          controller,
+          false,
+          "Unable to reach VayuKavach backend. Check your connection and retry."
+        );
         return;
       }
 
@@ -223,7 +235,7 @@ export function useAirQualityDashboard(initialData: PlanApiResponse) {
       setErrorMsg(null);
       startDualStageRequests(payload, key);
     },
-    [data.telemetry, runAiPlanOnly, startDualStageRequests]
+    [data.telemetry, fetchPlanEndpoint, startDualStageRequests]
   );
 
   const handleSelectPreset = useCallback(
@@ -240,9 +252,7 @@ export function useAirQualityDashboard(initialData: PlanApiResponse) {
 
   const handleLocateMe = useCallback(() => {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
-      setLocateError(
-        "GPS location is unavailable in this browser; enter a city name."
-      );
+      setLocateError("GPS location is unavailable in this browser; enter a city name.");
       return;
     }
 
@@ -273,9 +283,7 @@ export function useAirQualityDashboard(initialData: PlanApiResponse) {
         }
       },
       () => {
-        setLocateError(
-          "Location permission denied; pick a preset or enter a city."
-        );
+        setLocateError("Location permission denied; pick a preset or enter a city.");
         setIsLocating(false);
       },
       { timeout: 6000, maximumAge: 300000 }
@@ -317,12 +325,7 @@ export function useAirQualityDashboard(initialData: PlanApiResponse) {
     [data.telemetry, submittedRequest, activeLevers]
   );
   const hourlySeries = useMemo(
-    () =>
-      computeHourlyDoseComparison(
-        data.telemetry,
-        submittedRequest,
-        activeLevers
-      ),
+    () => computeHourlyDoseComparison(data.telemetry, submittedRequest, activeLevers),
     [data.telemetry, submittedRequest, activeLevers]
   );
 

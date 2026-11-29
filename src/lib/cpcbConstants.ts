@@ -25,6 +25,7 @@ export interface CategoryMetadata {
   max: number;
   category: CpcbCategory;
   colorHex: string;
+  textColorHex: string;
   surfaceTintHex: string;
   advisory: string;
 }
@@ -88,13 +89,15 @@ export const CPCB_BREAKPOINTS: Record<PollutantKey, Breakpoint[]> = {
 };
 
 /**
- * Severity band thresholds, CPCB badge palette, and non-NCR health advisories.
+ * Severity band thresholds, CPCB badge palette (`colorHex` for graphical arcs/strokes
+ * and WCAG AA+ `textColorHex` >= 6.2:1 for legible text), and non-NCR advisories.
  */
 export const CPCB_CATEGORY_METADATA: CategoryMetadata[] = [
   {
     max: 50,
     category: "Good",
     colorHex: "#15803D",
+    textColorHex: "#166534",
     surfaceTintHex: "#DCFCE7",
     advisory:
       "Minimal health impact. Normal outdoor exercise and cross-ventilation are safe.",
@@ -103,6 +106,7 @@ export const CPCB_CATEGORY_METADATA: CategoryMetadata[] = [
     max: 100,
     category: "Satisfactory",
     colorHex: "#65A30D",
+    textColorHex: "#3F6212",
     surfaceTintHex: "#ECFCCB",
     advisory:
       "Minor breathing discomfort possible for ultra-sensitive elders or asthmatics during peak traffic.",
@@ -111,6 +115,7 @@ export const CPCB_CATEGORY_METADATA: CategoryMetadata[] = [
     max: 200,
     category: "Moderate",
     colorHex: "#CA8A04",
+    textColorHex: "#854D0E",
     surfaceTintHex: "#FEF9C3",
     advisory:
       "Breathing discomfort possible for children, elders, and people with asthma or heart disease. Prefer afternoon outdoor windows.",
@@ -119,6 +124,7 @@ export const CPCB_CATEGORY_METADATA: CategoryMetadata[] = [
     max: 300,
     category: "Poor",
     colorHex: "#EA580C",
+    textColorHex: "#9A3412",
     surfaceTintHex: "#FFEDD5",
     advisory:
       "Prolonged exposure causes breathing discomfort for most residents. Avoid morning walks and wear a fitted N95 in traffic.",
@@ -127,6 +133,7 @@ export const CPCB_CATEGORY_METADATA: CategoryMetadata[] = [
     max: 400,
     category: "Very Poor",
     colorHex: "#DC2626",
+    textColorHex: "#991B1B",
     surfaceTintHex: "#FEE2E2",
     advisory:
       "Respiratory illness risk on prolonged exposure. Keep elders and schoolchildren indoors during inversion hours; run exhaust during cooking only.",
@@ -135,6 +142,7 @@ export const CPCB_CATEGORY_METADATA: CategoryMetadata[] = [
     max: 500,
     category: "Severe",
     colorHex: "#881337",
+    textColorHex: "#881337",
     surfaceTintHex: "#FFE4E6",
     advisory:
       "Health emergency: affects healthy people and severely impacts elders and children. Seal entry drafts, halt outdoor exertion, and mandate fitted N95 outdoors.",

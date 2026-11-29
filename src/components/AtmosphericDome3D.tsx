@@ -42,6 +42,7 @@ export function AtmosphericDome3D(props: AtmosphericDome3DProps) {
   const activeNaqi = inspectedHour?.naqi ?? naqi;
   const activeRisk = inspectedHour?.inversionRisk ?? inversionRisk;
   const activeColorHex = inspectedHour?.colorHex ?? colorHex;
+  const activeTextColorHex = inspectedHour?.textColorHex ?? zone.zoneTextColorHex;
 
   const isClient = useIsClient();
   const reducedMotion = usePrefersReducedMotion();
@@ -201,14 +202,14 @@ export function AtmosphericDome3D(props: AtmosphericDome3DProps) {
             PM2.5{" "}
             <span
               className="font-mono font-semibold"
-              style={{ color: zone.zoneColorHex }}
+              style={{ color: zone.zoneTextColorHex }}
             >
               {inspectedHour ? inspectedHour.pm25 : zone.zonePm25}
             </span>
             {", "}AQI{" "}
             <span
               className="font-mono font-semibold"
-              style={{ color: inspectedHour ? activeColorHex : zone.zoneColorHex }}
+              style={{ color: inspectedHour ? activeTextColorHex : zone.zoneTextColorHex }}
             >
               {inspectedHour ? inspectedHour.naqi : zone.zoneNaqi}
             </span>

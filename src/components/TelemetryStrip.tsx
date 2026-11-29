@@ -70,7 +70,7 @@ export function TelemetryStrip({ telemetry }: TelemetryStripProps) {
             <div className="mt-2.5 flex flex-wrap items-baseline gap-2">
               <span
                 className="font-mono text-3xl font-bold tabular-nums"
-                style={{ color: cpcb.colorHex }}
+                style={{ color: cpcb.textColorHex }}
               >
                 <AnimatedNumber value={current.pm25} />
               </span>
@@ -82,7 +82,7 @@ export function TelemetryStrip({ telemetry }: TelemetryStripProps) {
                     ? cpcb.surfaceTintHex
                     : "var(--accent-surface)",
                   color: exceedsPm25Limit
-                    ? cpcb.colorHex
+                    ? cpcb.textColorHex
                     : "var(--accent-ink)",
                 }}
               >
@@ -150,7 +150,7 @@ export function TelemetryStrip({ telemetry }: TelemetryStripProps) {
               <TrendingDown className="h-4 w-4 text-[var(--accent-primary)]" aria-hidden="true" />
             </div>
             <div className="mt-2.5 flex items-baseline gap-2">
-              <span className="font-mono text-3xl font-bold text-[var(--accent-primary)] tabular-nums">
+              <span className="font-mono text-3xl font-bold text-[var(--accent-ink)] tabular-nums">
                 -<AnimatedNumber value={safeWindow.reductionVsMorningPct} />%
               </span>
               <span className="text-xs text-[var(--text-secondary)]">

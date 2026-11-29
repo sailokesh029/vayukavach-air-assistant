@@ -53,9 +53,13 @@ export type PlanRequest = z.infer<typeof PlanRequestSchema>;
 export const FollowUpRequestSchema = PlanRequestSchema.extend({
   question: z
     .string()
-    .trim()
-    .min(3, "Follow-up question must be at least 3 characters.")
-    .max(280, "Follow-up question must be 280 characters or fewer."),
+    .transform((val) => val.replace(/[\u0000-\u001F\u007F]+/g, " ").trim())
+    .pipe(
+      z
+        .string()
+        .min(3, "Follow-up question must be at least 3 characters.")
+        .max(280, "Follow-up question must be 280 characters or fewer.")
+    ),
 });
 
 export type FollowUpRequest = z.infer<typeof FollowUpRequestSchema>;

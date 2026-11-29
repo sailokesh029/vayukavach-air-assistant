@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as planPost } from "@/app/api/plan/route";
 import { POST as telemetryPost } from "@/app/api/telemetry/route";
 import { POST as followUpPost } from "@/app/api/followup/route";
@@ -11,6 +11,7 @@ import {
   sanitizePlanOutput,
 } from "@/lib/gemini";
 import { computeImpactSummary, DEFAULT_ACTIVE_LEVERS } from "@/lib/impactModel";
+import { resetRateLimitStore } from "@/lib/rateLimit";
 import {
   containsForbiddenEquipmentTerm,
   HOUSEHOLD_PRESETS,
@@ -19,6 +20,10 @@ import { buildCalibratedFallbackTelemetry } from "@/lib/telemetry";
 
 describe("Phase 3: API Validation, Post-Generation Sanitizer & Deterministic Fallback", () => {
   const originalKey = process.env.GEMINI_API_KEY;
+
+  beforeEach(() => {
+    resetRateLimitStore();
+  });
 
   afterEach(() => {
     process.env.GEMINI_API_KEY = originalKey;
@@ -292,5 +297,59 @@ describe("Phase 3: API Validation, Post-Generation Sanitizer & Deterministic Fal
     const followBody = await okFollowUp.json();
     expect(followBody.answer).toContain("Mumbai");
     expect(followBody.audit.mode).toBe("deterministic-fallback");
+  });
+
+  it("enforces 413 payload limits and 429 per-IP rate limiting across endpoints", async () => {
+    const oversizedReq = new Request("http://localhost/api/plan", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...HOUSEHOLD_PRESETS[0].payload,
+        extraPadding: "x".repeat(18 * 1024),
+      }),
+    });
+    const oversizedRes = await planPost(oversizedReq);
+    expect(oversizedRes.status).toBe(413);
+
+    for (let i = 0; i < 30; i++) {
+      const ok = await followUpPost(
+        new Request("http://localhost/api/followup", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-forwarded-for": "203.0.113.42",
+          },
+          body: "{",
+        })
+      );
+      expect(ok.status).toBe(400);
+    }
+
+    const rateLimited = await followUpPost(
+      new Request("http://localhost/api/followup", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-forwarded-for": "203.0.113.42",
+        },
+        body: "{",
+      })
+    );
+    expect(rateLimited.status).toBe(429);
+    expect(rateLimited.headers.get("Retry-After")).toBeTruthy();
+
+    // Verify bounded bucket table prunes cleanly past MAX_TRACKED_BUCKETS without throwing
+    const { enforceRouteRateLimit } = await import("@/lib/rateLimit");
+    for (let i = 0; i < 1010; i++) {
+      const res = enforceRouteRateLimit(
+        new Request("http://localhost/api/telemetry", {
+          headers: { "x-real-ip": `198.51.100.${i}` },
+        }),
+        "prune-test",
+        5,
+        60_000
+      );
+      expect(res).toBeNull();
+    }
   });
 });

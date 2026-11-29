@@ -55,7 +55,7 @@ export function WhatIfSimulator({
             <p className="mt-1 font-mono text-lg font-bold text-[var(--text-primary)] tabular-nums">
               <AnimatedNumber value={impact.protectedDailyInhaledUg} /> µg
             </p>
-            <p className="text-[11px] text-[var(--accent-primary)] tabular-nums">
+            <p className="text-[11px] text-[var(--accent-ink)] tabular-nums">
               <span className="font-mono">
                 -<AnimatedNumber value={impact.dailyDoseSavedUg} />
               </span>{" "}
@@ -84,7 +84,7 @@ export function WhatIfSimulator({
               <Leaf className="h-3.5 w-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
               <span>CO2e Saved</span>
             </div>
-            <p className="mt-1 font-mono text-lg font-bold text-[var(--accent-primary)] tabular-nums">
+            <p className="mt-1 font-mono text-lg font-bold text-[var(--accent-ink)] tabular-nums">
               <AnimatedNumber value={impact.weeklyCo2eSavedKg} decimals={1} /> kg
             </p>
             <p className="text-[11px] text-[var(--text-secondary)]">per week</p>
@@ -97,7 +97,7 @@ export function WhatIfSimulator({
             <span className="font-medium text-[var(--text-secondary)]">
               Daily Lung Dose Cut
             </span>
-            <span className="font-semibold text-[var(--accent-primary)] tabular-nums">
+            <span className="font-semibold text-[var(--accent-ink)] tabular-nums">
               <span className="font-mono">
                 <AnimatedNumber value={impact.doseReductionPct} />%
               </span>{" "}

@@ -5,6 +5,7 @@ import {
   computeImpactSummary,
   DEFAULT_ACTIVE_LEVERS,
 } from "@/lib/impactModel";
+import { enforceRouteRateLimit } from "@/lib/rateLimit";
 import { FollowUpRequestSchema } from "@/lib/schemas";
 import { getCityTelemetry } from "@/lib/telemetry";
 
@@ -15,6 +16,9 @@ export const maxDuration = 30;
  * telemetry and enforced Zero-Equipment / GRAP guardrails.
  */
 export async function POST(request: Request) {
+  const limited = enforceRouteRateLimit(request, "followup", 30);
+  if (limited) return limited;
+
   const parsed = await parseJsonBody(
     request,
     FollowUpRequestSchema,
@@ -43,7 +47,8 @@ export async function POST(request: Request) {
       actionTip: reply.actionTip,
       audit,
     });
-  } catch {
+  } catch (err) {
+    console.error("[api/followup]", err instanceof Error ? err.name : "UnknownError");
     return NextResponse.json(
       { error: "Unable to answer follow-up question right now." },
       { status: 500 }

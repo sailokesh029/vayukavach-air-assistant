@@ -95,7 +95,11 @@ export function HourlyChart({
         </span>
       </div>
 
-      <div className="h-[280px] w-full min-w-0">
+      <div
+        role="region"
+        aria-label="24-hour baseline versus protected PM2.5 exposure chart"
+        className="h-[280px] w-full min-w-0"
+      >
         {!isClient ? (
           <div className="h-full w-full rounded-xl bg-[var(--bg-muted)] animate-pulse" />
         ) : (

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { enforceRouteRateLimit } from "@/lib/rateLimit";
 
 export const maxDuration = 10;
 
@@ -65,6 +66,9 @@ function extractNormalizedCity(address?: NominatimAddress): string | null {
  * schema-compatible Indian city name.
  */
 export async function GET(request: Request) {
+  const limited = enforceRouteRateLimit(request, "locate", 60);
+  if (limited) return limited;
+
   const { searchParams } = new URL(request.url);
   const coords = parseCoordinatePair(
     searchParams.get("lat"),
