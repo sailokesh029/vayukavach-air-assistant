@@ -115,11 +115,12 @@ export function computeActiveZoneExposure(
         ? KITCHEN_TADKA_REDUCTION
         : KITCHEN_BASE_ZONE_FACTOR)
   );
-  const incenseSpikeUgM3 = request.usesIncenseOrCoils
-    ? levers.wetSealZeroBurn
+  let incenseSpikeUgM3 = 0;
+  if (request.usesIncenseOrCoils) {
+    incenseSpikeUgM3 = levers.wetSealZeroBurn
       ? INCENSE_RESIDUAL_SEALED_UG_M3
-      : INCENSE_PENALTY_UG_M3
-    : 0;
+      : INCENSE_PENALTY_UG_M3;
+  }
 
   const indoorPm25 = Math.max(
     4,

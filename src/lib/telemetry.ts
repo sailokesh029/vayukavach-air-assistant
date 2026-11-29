@@ -10,7 +10,6 @@ import type {
   CityTelemetry,
   GeocodingResponse,
   HourlyTelemetryPoint,
-  InversionAnalysis,
   OpenMeteoAqResponse,
   OpenMeteoWeatherResponse,
   SafeWindow,
@@ -22,7 +21,6 @@ export {
   findCleanestTwoHourWindow,
   type CityTelemetry,
   type HourlyTelemetryPoint,
-  type InversionAnalysis,
   type SafeWindow,
 };
 

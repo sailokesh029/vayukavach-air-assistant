@@ -109,17 +109,22 @@ describe("Telemetry Engine (Mocked Open-Meteo & Calibrated Fallback)", () => {
   });
 
   it("identifies cleanest 2h waking window and thermal inversion ratio directly", () => {
-    const synthetic: HourlyTelemetryPoint[] = Array.from({ length: 24 }, (_, h) => ({
-      isoTime: `2026-11-27T${String(h).padStart(2, "0")}:00`,
-      hourLabel: `${h}`,
-      hourOfDay: h,
-      pm25: h === 15 || h === 16 ? 60 : h >= 6 && h <= 9 ? 180 : 120,
-      pm10: 200,
-      no2: 50,
-      windSpeedKmh: h >= 14 && h <= 16 ? 10 : 3.5,
-      relativeHumidityPct: h >= 6 && h <= 9 ? 82 : 52,
-      temperatureC: 13,
-    }));
+    const synthetic: HourlyTelemetryPoint[] = Array.from({ length: 24 }, (_, h) => {
+      let pm25 = 120;
+      if (h === 15 || h === 16) pm25 = 60;
+      else if (h >= 6 && h <= 9) pm25 = 180;
+      return {
+        isoTime: `2026-11-27T${String(h).padStart(2, "0")}:00`,
+        hourLabel: `${h}`,
+        hourOfDay: h,
+        pm25,
+        pm10: 200,
+        no2: 50,
+        windSpeedKmh: h >= 14 && h <= 16 ? 10 : 3.5,
+        relativeHumidityPct: h >= 6 && h <= 9 ? 82 : 52,
+        temperatureC: 13,
+      };
+    });
 
     const window = findCleanestTwoHourWindow(synthetic);
     expect(window.startHour).toBe(15);

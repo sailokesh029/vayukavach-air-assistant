@@ -27,11 +27,9 @@ import {
 
 export {
   buildDeterministicFallbackPlan,
-  buildDeterministicFollowUpFallback,
   buildInstantPreviewPlan,
   sanitizeFollowUpOutput,
   sanitizePlanOutput,
-  type GeminiAuditMetadata,
   type GeneratedFollowUpResult,
   type GeneratedPlanResult,
 };
@@ -130,6 +128,30 @@ async function generateStructuredJsonWithFallback<T>(
     : new Error("All Gemini Flash candidates unavailable");
 }
 
+function createAuditMetadata(
+  telemetry: CityTelemetry,
+  request: PlanRequest,
+  startedAt: number,
+  options: {
+    model?: string;
+    mode: GeminiAuditMetadata["mode"];
+    sanitizerTriggered: boolean;
+    fallbackNote?: string;
+  }
+): GeminiAuditMetadata {
+  const base: GeminiAuditMetadata = {
+    model: options.model ?? GEMINI_MODEL,
+    mode: options.mode,
+    activeConstraints: buildActiveConstraints(telemetry, request),
+    sanitizerTriggered: options.sanitizerTriggered,
+    latencyMs: Date.now() - startedAt,
+  };
+  if (options.fallbackNote !== undefined) {
+    base.fallbackNote = options.fallbackNote;
+  }
+  return base;
+}
+
 function buildPlanFallbackResult(
   telemetry: CityTelemetry,
   request: PlanRequest,
@@ -146,14 +168,11 @@ function buildPlanFallbackResult(
   );
   return {
     plan,
-    audit: {
-      model: GEMINI_MODEL,
+    audit: createAuditMetadata(telemetry, request, startedAt, {
       mode: "deterministic-fallback",
-      activeConstraints: buildActiveConstraints(telemetry, request),
       sanitizerTriggered,
-      latencyMs: Date.now() - startedAt,
       fallbackNote,
-    },
+    }),
   };
 }
 
@@ -176,14 +195,11 @@ function buildFollowUpFallbackResult(
   );
   return {
     reply,
-    audit: {
-      model: GEMINI_MODEL,
+    audit: createAuditMetadata(telemetry, request, startedAt, {
       mode: "deterministic-fallback",
-      activeConstraints: buildActiveConstraints(telemetry, request),
       sanitizerTriggered,
-      latencyMs: Date.now() - startedAt,
       fallbackNote,
-    },
+    }),
   };
 }
 
@@ -231,13 +247,11 @@ export async function generateAirQualityPlan(
 
     return {
       plan,
-      audit: {
+      audit: createAuditMetadata(telemetry, request, start, {
         model,
         mode: "gemini-live",
-        activeConstraints: buildActiveConstraints(telemetry, request),
         sanitizerTriggered,
-        latencyMs: Date.now() - start,
-      },
+      }),
     };
   } catch (err) {
     return buildPlanFallbackResult(
@@ -297,13 +311,11 @@ export async function generateFollowUpAnswer(
 
     return {
       reply,
-      audit: {
+      audit: createAuditMetadata(telemetry, request, start, {
         model,
         mode: "gemini-live",
-        activeConstraints: buildActiveConstraints(telemetry, request),
         sanitizerTriggered,
-        latencyMs: Date.now() - start,
-      },
+      }),
     };
   } catch (err) {
     return buildFollowUpFallbackResult(

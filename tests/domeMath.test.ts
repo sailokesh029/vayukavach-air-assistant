@@ -164,8 +164,12 @@ describe("3D Atmospheric Dome Pure Math & Animation Helpers", () => {
         kitchenTadkaProtocol: i % 2 === 1,
       };
       const zone = computeActiveZoneExposure(telemetry, request, levers);
-      const risk: "HIGH" | "MODERATE" | "LOW" =
-        i === 0 ? "HIGH" : i === 1 ? "MODERATE" : "LOW";
+      const riskSchedule: Array<"HIGH" | "MODERATE" | "LOW"> = [
+        "HIGH",
+        "MODERATE",
+        "LOW",
+      ];
+      const risk = riskSchedule[Math.min(i, 2)];
       const props = {
         city: "Delhi",
         naqi: telemetry.cpcb.naqi,

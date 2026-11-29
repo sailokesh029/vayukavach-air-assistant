@@ -9,6 +9,33 @@ import { DoseBreakdownBar, type ZoneViewModel } from "./DoseBreakdownBar";
  * interactive Routine Follow-Through slider (0% to 100%) and 4-zone focus
  * highlighting across both bars.
  */
+function interpolateFollowThrough(
+  baselineVal: number,
+  protectedVal: number,
+  followThroughPct: number,
+  decimals = 0
+): number {
+  if (followThroughPct === 100) return protectedVal;
+  if (followThroughPct === 0) return baselineVal;
+  const scaled =
+    baselineVal -
+    Math.max(0, baselineVal - protectedVal) * (followThroughPct / 100);
+  if (decimals === 0) return Math.round(scaled);
+  return Number(scaled.toFixed(decimals));
+}
+
+function formatRoutineBarTitle(followThroughPct: number): string {
+  if (followThroughPct === 100) return "Protected Routine";
+  if (followThroughPct === 0) return "No Precautions Active (0%)";
+  return `At ${followThroughPct}% Follow-Through`;
+}
+
+function formatZoneTitle(z: ZoneViewModel): string {
+  if (z.baselineUg === 0) return `${z.name}: inactive (WFH)`;
+  if (z.savedUg > 0) return `${z.name}: -${z.savedUg} µg avoided`;
+  return `${z.name}: ${z.currentUg} µg`;
+}
+
 export function DoseCompareSlider({
   baselineUg,
   protectedUg,
@@ -33,23 +60,18 @@ export function DoseCompareSlider({
 
   const activeZone = hoveredZone ?? lockedZone;
   const safeBaseline = Math.max(1, baselineUg);
-  const adherence = followThroughPct / 100;
 
-  const activeProtectedUg =
-    followThroughPct === 100
-      ? protectedUg
-      : followThroughPct === 0
-        ? baselineUg
-        : Math.round(baselineUg - Math.max(0, baselineUg - protectedUg) * adherence);
-
-  const activeProtectedCigs =
-    followThroughPct === 100
-      ? protectedCigs
-      : followThroughPct === 0
-        ? baselineCigs
-        : Number(
-            (baselineCigs - Math.max(0, baselineCigs - protectedCigs) * adherence).toFixed(1)
-          );
+  const activeProtectedUg = interpolateFollowThrough(
+    baselineUg,
+    protectedUg,
+    followThroughPct
+  );
+  const activeProtectedCigs = interpolateFollowThrough(
+    baselineCigs,
+    protectedCigs,
+    followThroughPct,
+    1
+  );
 
   const activeAvoidedUg = Math.max(0, baselineUg - activeProtectedUg);
   const activeReductionPct =
@@ -59,25 +81,18 @@ export function DoseCompareSlider({
   const avoidedWidthPct = Math.max(0, 100 - (activeProtectedUg / safeBaseline) * 100);
 
   const activeZones: ZoneViewModel[] = microenvironments.map((m, idx) => {
-    const deltaUg = Math.max(0, m.baselineUg - m.protectedUg);
-    const currentUg =
-      followThroughPct === 100
-        ? m.protectedUg
-        : followThroughPct === 0
-          ? m.baselineUg
-          : Math.round(m.baselineUg - deltaUg * adherence);
+    const currentUg = interpolateFollowThrough(
+      m.baselineUg,
+      m.protectedUg,
+      followThroughPct
+    );
     const savedUg = Math.max(0, m.baselineUg - currentUg);
     const zoneCutPct =
       m.baselineUg > 0 ? Math.round((savedUg / m.baselineUg) * 100) : 0;
     return { ...m, idx, currentUg, savedUg, zoneCutPct };
   });
 
-  const routineBarTitle =
-    followThroughPct === 100
-      ? "Protected Routine"
-      : followThroughPct === 0
-        ? "No Precautions Active (0%)"
-        : `At ${followThroughPct}% Follow-Through`;
+  const routineBarTitle = formatRoutineBarTitle(followThroughPct);
 
   return (
     <div className="vk-surface rounded-2xl p-4 sm:p-5 space-y-4">
@@ -190,13 +205,7 @@ export function DoseCompareSlider({
               type="button"
               aria-pressed={isSelected}
               data-highlighted={isHighlighted}
-              title={
-                z.baselineUg === 0
-                  ? `${z.name}: inactive (WFH)`
-                  : z.savedUg > 0
-                    ? `${z.name}: -${z.savedUg} µg avoided`
-                    : `${z.name}: ${z.currentUg} µg`
-              }
+              title={formatZoneTitle(z)}
               className="vk-focusable text-left rounded-lg px-2.5 py-2 transition-colors hover:bg-[var(--bg-muted)]/45 data-[highlighted=true]:bg-[var(--bg-muted)]/75"
               onMouseEnter={() => setHoveredZone(z.name)}
               onMouseLeave={() => setHoveredZone(null)}

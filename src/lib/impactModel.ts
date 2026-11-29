@@ -2,7 +2,6 @@ import type { PlanRequest } from "./schemas";
 import type { CityTelemetry, HourlyTelemetryPoint } from "./telemetry";
 import { round1 } from "./cpcbConstants";
 import {
-  BERKELEY_EARTH_UG_M3_PER_CIG,
   CO2E_KITCHEN_LID_KG_WK,
   CO2E_WALK_SHIFT_KG_WK,
   CO2E_ZERO_BURN_KG_WK,
@@ -25,10 +24,8 @@ import {
   OUTDOOR_WALK_HOURS,
   OUTDOOR_WALK_VENT_M3_PER_HR,
   PROTECTED_COMMUTE_CAP,
-  STANDARD_DAILY_INHALATION_M3,
   WEEKLY_COMMUTE_CO2E_SAVED_KG,
   type ActiveLevers,
-  type LeverDefinition,
   type LeverKey,
 } from "./impactConstants";
 import {
@@ -37,15 +34,11 @@ import {
 } from "./zoneExposure";
 
 export {
-  BERKELEY_EARTH_UG_M3_PER_CIG,
   computeActiveZoneExposure,
   DEFAULT_ACTIVE_LEVERS,
   getImpactLevers,
-  INHALED_UG_PER_CIGARETTE,
-  STANDARD_DAILY_INHALATION_M3,
   type ActiveLevers,
   type ActiveZoneExposure,
-  type LeverDefinition,
   type LeverKey,
 };
 
@@ -219,6 +212,60 @@ export function computeImpactSummary(
   };
 }
 
+function resolveHourlyMultipliers(
+  hourOfDay: number,
+  inSafeWindow: boolean,
+  baseIo: number,
+  protIo: number,
+  commuteMode: PlanRequest["commuteMode"],
+  levers: ActiveLevers
+): { baseMult: number; protMult: number } {
+  const n95Factor = levers.commuteShield ? N95_OUTDOOR_FACTOR : 1;
+
+  if (hourOfDay === 7) {
+    return {
+      baseMult: 1.15,
+      protMult: levers.shiftWalkWindow ? protIo : 1.05 * n95Factor,
+    };
+  }
+
+  if (inSafeWindow && levers.shiftWalkWindow) {
+    return {
+      baseMult: baseIo,
+      protMult: levers.commuteShield ? N95_OUTDOOR_FACTOR : 0.9,
+    };
+  }
+
+  const isCommuteHour =
+    (hourOfDay === 9 || hourOfDay === 19) && commuteMode !== "wfh";
+  if (isCommuteHour) {
+    const cMult = COMMUTE_EXPOSURE_MULTIPLIER[commuteMode];
+    return {
+      baseMult: cMult,
+      protMult: levers.commuteShield
+        ? Math.min(cMult, PROTECTED_COMMUTE_CAP)
+        : cMult,
+    };
+  }
+
+  return { baseMult: baseIo, protMult: protIo };
+}
+
+function resolveCookingSpike(
+  isCookingHour: boolean,
+  cookingFuel: PlanRequest["cookingFuel"],
+  reduceTadka: boolean
+): { cookingAddBase: number; cookingAddProt: number } {
+  if (!isCookingHour) {
+    return { cookingAddBase: 0, cookingAddProt: 0 };
+  }
+  const cookingAddBase = COOKING_SPIKE_UG_M3[cookingFuel];
+  const cookingAddProt = reduceTadka
+    ? cookingAddBase * KITCHEN_TADKA_REDUCTION
+    : cookingAddBase;
+  return { cookingAddBase, cookingAddProt };
+}
+
 /**
  * Generates an hour-by-hour 24h baseline vs. protected PM2.5 exposure series
  * used by the chart and 3D time scrubber.
@@ -235,36 +282,19 @@ export function computeHourlyDoseComparison(
   return telemetry.hourly.map((point: HourlyTelemetryPoint) => {
     const h = point.hourOfDay;
     const inSafeWindow = h >= startHour && h < endHour;
-    const isMorningWalk = h === 7;
-    const isCommuteHour = (h === 9 || h === 19) && request.commuteMode !== "wfh";
-    const isCookingHour = h === 8 || h === 20;
-
-    let baseMult = baseIo;
-    let protMult = protIo;
-
-    if (isMorningWalk) {
-      baseMult = 1.15;
-      protMult = levers.shiftWalkWindow
-        ? protIo
-        : 1.05 * (levers.commuteShield ? N95_OUTDOOR_FACTOR : 1);
-    } else if (inSafeWindow && levers.shiftWalkWindow) {
-      protMult = levers.commuteShield ? N95_OUTDOOR_FACTOR : 0.9;
-    } else if (isCommuteHour) {
-      const cMult = COMMUTE_EXPOSURE_MULTIPLIER[request.commuteMode];
-      baseMult = cMult;
-      protMult = levers.commuteShield
-        ? Math.min(cMult, PROTECTED_COMMUTE_CAP)
-        : cMult;
-    }
-
-    const cookingAddBase = isCookingHour
-      ? COOKING_SPIKE_UG_M3[request.cookingFuel]
-      : 0;
-    const cookingAddProt = isCookingHour
-      ? levers.kitchenTadkaProtocol
-        ? cookingAddBase * KITCHEN_TADKA_REDUCTION
-        : cookingAddBase
-      : 0;
+    const { baseMult, protMult } = resolveHourlyMultipliers(
+      h,
+      inSafeWindow,
+      baseIo,
+      protIo,
+      request.commuteMode,
+      levers
+    );
+    const { cookingAddBase, cookingAddProt } = resolveCookingSpike(
+      h === 8 || h === 20,
+      request.cookingFuel,
+      levers.kitchenTadkaProtocol
+    );
 
     return {
       hourLabel: point.hourLabel,

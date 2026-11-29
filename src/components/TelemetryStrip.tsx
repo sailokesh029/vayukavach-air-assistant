@@ -25,18 +25,18 @@ const POLLUTANT_PLAIN_EXPLANATION: Record<PollutantKey, string> = {
 
 const CPCB_PM25_DAILY_LIMIT = 60;
 
+const TRAP_GUIDANCE_BY_RISK: Record<CityTelemetry["inversion"]["riskLevel"], string> = {
+  HIGH: "Avoid 6 to 9 AM walks",
+  MODERATE: "Prefer afternoon walks",
+  LOW: "Low particulate trap risk",
+};
+
 export function TelemetryStrip({ telemetry }: TelemetryStripProps) {
   const { cpcb, inversion, safeWindow, current } = telemetry;
 
   const pm25Ratio = Math.round((current.pm25 / CPCB_PM25_DAILY_LIMIT) * 10) / 10;
   const exceedsPm25Limit = current.pm25 > CPCB_PM25_DAILY_LIMIT;
-
-  const trapGuidance =
-    inversion.riskLevel === "HIGH"
-      ? "Avoid 6 to 9 AM walks"
-      : inversion.riskLevel === "MODERATE"
-        ? "Prefer afternoon walks"
-        : "Low particulate trap risk";
+  const trapGuidance = TRAP_GUIDANCE_BY_RISK[inversion.riskLevel];
 
   return (
     <section

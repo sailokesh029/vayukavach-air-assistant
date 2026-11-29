@@ -17,15 +17,15 @@ export interface LeverDefinition {
 
 // Berkeley Earth equivalence: 22 µg/m³ ambient 24h PM2.5 ≈ 1 cigarette/day.
 // At standard adult daily inhalation volume (~18 m³/day), 1 cigarette eq ≈ 396 µg/day inhaled PM2.5.
-export const BERKELEY_EARTH_UG_M3_PER_CIG = 22;
-export const STANDARD_DAILY_INHALATION_M3 = 18;
+const BERKELEY_EARTH_UG_M3_PER_CIG = 22;
+const STANDARD_DAILY_INHALATION_M3 = 18;
 export const INHALED_UG_PER_CIGARETTE =
   BERKELEY_EARTH_UG_M3_PER_CIG * STANDARD_DAILY_INHALATION_M3; // 396 µg
 
-export const INDOOR_IO_PURIFIER_SEALED = 0.24;
-export const INDOOR_IO_PURIFIER_BASE = 0.32;
-export const INDOOR_IO_UNPURIFIED_SEALED = 0.56;
-export const INDOOR_IO_UNPURIFIED_BASE = 0.82;
+const INDOOR_IO_PURIFIER_SEALED = 0.24;
+const INDOOR_IO_PURIFIER_BASE = 0.32;
+const INDOOR_IO_UNPURIFIED_SEALED = 0.56;
+const INDOOR_IO_UNPURIFIED_BASE = 0.82;
 
 export const INCENSE_PENALTY_UG_M3 = 32;
 export const INCENSE_RESIDUAL_SEALED_UG_M3 = 8;

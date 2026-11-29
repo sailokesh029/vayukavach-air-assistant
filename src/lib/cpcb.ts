@@ -27,14 +27,14 @@ export interface PollutantReadings {
   o3: number;
 }
 
-export interface SubIndexBreakdown {
+interface SubIndexBreakdown {
   pollutant: PollutantKey;
   concentration: number;
   unit: "µg/m³" | "mg/m³";
   subIndex: number;
 }
 
-export interface GrapInfo {
+interface GrapInfo {
   stage: "Stage I" | "Stage II" | "Stage III" | "Stage IV" | null;
   label: string;
   triggerSummary: string;

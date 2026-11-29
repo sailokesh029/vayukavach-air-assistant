@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { ChevronDown, ChevronUp, ShieldCheck } from "lucide-react";
 import type { ImpactSummary } from "@/lib/impactModel";
 import type { GeminiAuditMetadata } from "@/lib/previewPlan";
@@ -10,6 +10,42 @@ interface AuditDrawerProps {
   telemetry: CityTelemetry;
   impact: ImpactSummary;
   audit: GeminiAuditMetadata;
+}
+
+interface AuditTableProps {
+  title: string;
+  headers: ReadonlyArray<string>;
+  bodyClassName?: string;
+  children: ReactNode;
+}
+
+function AuditTable({
+  title,
+  headers,
+  bodyClassName = "divide-y divide-[var(--border-subtle)] tabular-nums",
+  children,
+}: AuditTableProps) {
+  return (
+    <div>
+      <h3 className="text-xs font-semibold text-[var(--text-primary)] mb-2">
+        {title}
+      </h3>
+      <div className="overflow-x-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+        <table className="w-full text-left text-xs">
+          <thead className="border-b border-[var(--border-subtle)] bg-[var(--bg-muted)] text-[var(--text-secondary)]">
+            <tr>
+              {headers.map((header) => (
+                <th key={header} scope="col" className="px-3 py-2 font-medium">
+                  {header}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className={bodyClassName}>{children}</tbody>
+        </table>
+      </div>
+    </div>
+  );
 }
 
 /**
@@ -56,86 +92,59 @@ export function AuditDrawer({ telemetry, impact, audit }: AuditDrawerProps) {
             className="border-t border-[var(--border-subtle)] px-4 py-4 sm:px-5 space-y-5 bg-[var(--bg-canvas)] vk-drawer-reveal"
           >
             {/* 1. CPCB Sub-Index Table */}
-            <div>
-              <h3 className="text-xs font-semibold text-[var(--text-primary)] mb-2">
-                1. Official CPCB NAQI Sub-Index Breakdown (Max Sub-Index = {telemetry.cpcb.naqi})
-              </h3>
-              <div className="overflow-x-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
-                <table className="w-full text-left text-xs">
-                  <thead className="border-b border-[var(--border-subtle)] bg-[var(--bg-muted)] text-[var(--text-secondary)]">
-                    <tr>
-                      <th scope="col" className="px-3 py-2 font-medium">Pollutant</th>
-                      <th scope="col" className="px-3 py-2 font-medium">Reading</th>
-                      <th scope="col" className="px-3 py-2 font-medium">CPCB Sub-Index</th>
-                      <th scope="col" className="px-3 py-2 font-medium">Role</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[var(--border-subtle)] font-mono tabular-nums">
-                    {telemetry.cpcb.subIndices.map((row) => (
-                      <tr key={row.pollutant}>
-                        <td className="px-3 py-2 font-semibold text-[var(--text-primary)]">
-                          {row.pollutant}
-                        </td>
-                        <td className="px-3 py-2 text-[var(--text-secondary)]">
-                          {row.concentration} {row.unit}
-                        </td>
-                        <td className="px-3 py-2 text-[var(--text-primary)]">
-                          {row.subIndex}
-                        </td>
-                        <td className="px-3 py-2 font-sans text-[var(--text-secondary)]">
-                          {row.pollutant === telemetry.cpcb.dominantPollutant
-                            ? "Dominant Driver"
-                            : "Monitored"}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+            <AuditTable
+              title={`1. Official CPCB NAQI Sub-Index Breakdown (Max Sub-Index = ${telemetry.cpcb.naqi})`}
+              headers={["Pollutant", "Reading", "CPCB Sub-Index", "Role"]}
+              bodyClassName="divide-y divide-[var(--border-subtle)] font-mono tabular-nums"
+            >
+              {telemetry.cpcb.subIndices.map((row) => (
+                <tr key={row.pollutant}>
+                  <td className="px-3 py-2 font-semibold text-[var(--text-primary)]">
+                    {row.pollutant}
+                  </td>
+                  <td className="px-3 py-2 text-[var(--text-secondary)]">
+                    {row.concentration} {row.unit}
+                  </td>
+                  <td className="px-3 py-2 text-[var(--text-primary)]">
+                    {row.subIndex}
+                  </td>
+                  <td className="px-3 py-2 font-sans text-[var(--text-secondary)]">
+                    {row.pollutant === telemetry.cpcb.dominantPollutant
+                      ? "Dominant Driver"
+                      : "Monitored"}
+                  </td>
+                </tr>
+              ))}
+            </AuditTable>
 
             {/* 2. 4-Microenvironment Inhaled Dose Breakdown */}
-            <div>
-              <h3 className="text-xs font-semibold text-[var(--text-primary)] mb-2">
-                2. 4-Microenvironment Inhaled Dose Model (Berkeley Earth: 22 µg/m³ ≈ 1 cig/day)
-              </h3>
-              <div className="overflow-x-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
-                <table className="w-full text-left text-xs">
-                  <thead className="border-b border-[var(--border-subtle)] bg-[var(--bg-muted)] text-[var(--text-secondary)]">
-                    <tr>
-                      <th scope="col" className="px-3 py-2 font-medium">Microenvironment</th>
-                      <th scope="col" className="px-3 py-2 font-medium">Hours/Day</th>
-                      <th scope="col" className="px-3 py-2 font-medium">Baseline µg</th>
-                      <th scope="col" className="px-3 py-2 font-medium">Protected µg</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[var(--border-subtle)] tabular-nums">
-                    {impact.microenvironments.map((m) => (
-                      <tr key={m.name}>
-                        <td className="px-3 py-2 font-medium text-[var(--text-primary)]">
-                          {m.name}
-                        </td>
-                        <td className="px-3 py-2 text-[var(--text-secondary)]">
-                          {m.hours === 0 ? (
-                            <span>0 hours (WFH)</span>
-                          ) : (
-                            <>
-                              <span className="font-mono">{m.hours}</span> hours
-                            </>
-                          )}
-                        </td>
-                        <td className="px-3 py-2 font-mono text-[var(--danger-text)]">
-                          {m.baselineUg}
-                        </td>
-                        <td className="px-3 py-2 font-mono text-[var(--accent-ink)] font-semibold">
-                          {m.protectedUg}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+            <AuditTable
+              title="2. 4-Microenvironment Inhaled Dose Model (Berkeley Earth: 22 µg/m³ ≈ 1 cig/day)"
+              headers={["Microenvironment", "Hours/Day", "Baseline µg", "Protected µg"]}
+            >
+              {impact.microenvironments.map((m) => (
+                <tr key={m.name}>
+                  <td className="px-3 py-2 font-medium text-[var(--text-primary)]">
+                    {m.name}
+                  </td>
+                  <td className="px-3 py-2 text-[var(--text-secondary)]">
+                    {m.hours === 0 ? (
+                      <span>0 hours (WFH)</span>
+                    ) : (
+                      <>
+                        <span className="font-mono">{m.hours}</span> hours
+                      </>
+                    )}
+                  </td>
+                  <td className="px-3 py-2 font-mono text-[var(--danger-text)]">
+                    {m.baselineUg}
+                  </td>
+                  <td className="px-3 py-2 font-mono text-[var(--accent-ink)] font-semibold">
+                    {m.protectedUg}
+                  </td>
+                </tr>
+              ))}
+            </AuditTable>
 
             {/* 3. Gemini Guardrails & Audit Status */}
             <div>

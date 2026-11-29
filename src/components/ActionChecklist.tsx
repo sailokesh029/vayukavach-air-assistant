@@ -47,7 +47,7 @@ export function ActionChecklist({
 
   const handleTabKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const currentIdx = TAB_ORDER.indexOf(activeTab);
-    let nextIdx = currentIdx;
+    let nextIdx: number;
 
     if (e.key === "ArrowRight" || e.key === "ArrowDown") {
       nextIdx = (currentIdx + 1) % TAB_ORDER.length;

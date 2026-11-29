@@ -6,7 +6,6 @@ import {
   DEFAULT_PREVIEW_MODEL,
   sanitizeFollowUpOutput,
   sanitizePlanOutput,
-  sanitizeTextField,
   type GeminiAuditMetadata,
   type GeneratedFollowUpResult,
   type GeneratedPlanResult,
@@ -17,11 +16,23 @@ export {
   DEFAULT_PREVIEW_MODEL,
   sanitizeFollowUpOutput,
   sanitizePlanOutput,
-  sanitizeTextField,
   type GeminiAuditMetadata,
   type GeneratedFollowUpResult,
   type GeneratedPlanResult,
 };
+
+function resolveAdultCommuteDirective(mode: PlanRequest["commuteMode"]): string {
+  switch (mode) {
+    case "wfh":
+      return "Keep outer windows shut during morning and evening rush hours; air out briefly in the afternoon 2h safe window.";
+    case "car_recirculate":
+      return "Keep cabin AC on indoor recirculation mode through traffic bottlenecks and crack windows only outside main roads.";
+    case "metro_ac_bus":
+      return "Use the climate-controlled Metro/AC coach and wear a sealed N95 while walking to the station.";
+    default:
+      return "Switch open roadside transit to Metro/AC recirculation or wear a nose-clip sealed N95 during peak traffic.";
+  }
+}
 
 function buildFamilyDirectives(
   telemetry: CityTelemetry,
@@ -47,19 +58,10 @@ function buildFamilyDirectives(
   }
 
   if (request.householdMembers.adultCommuter) {
-    const commuteDirective =
-      request.commuteMode === "wfh"
-        ? "Keep outer windows shut during morning and evening rush hours; air out briefly in the afternoon 2h safe window."
-        : request.commuteMode === "car_recirculate"
-          ? "Keep cabin AC on indoor recirculation mode through traffic bottlenecks and crack windows only outside main roads."
-          : request.commuteMode === "metro_ac_bus"
-            ? "Use the climate-controlled Metro/AC coach and wear a sealed N95 while walking to the station."
-            : "Switch open roadside transit to Metro/AC recirculation or wear a nose-clip sealed N95 during peak traffic.";
-
     directives.push({
       member: "Adult Commuter",
       riskLevel: cpcb.naqi > 200 ? "moderate" : "guarded",
-      directive: commuteDirective,
+      directive: resolveAdultCommuteDirective(request.commuteMode),
     });
   }
 
@@ -143,15 +145,21 @@ function buildRoutineBlocks(
   ];
 }
 
+function resolveBedroomProtocol(request: PlanRequest): string {
+  if (request.hasPurifier) {
+    return "Keep bedroom windows sealed during inversion hours and run your room purifier continuously on Auto/Medium.";
+  }
+  if (request.usesIncenseOrCoils) {
+    return "Tuck a damp cotton cloth under outer door gaps before bedtime, wet-mop (pocha) floors, and stop burning agarbatti or mosquito coils indoors.";
+  }
+  return "Tuck a damp cotton cloth under outer door gaps before bedtime, wet-mop (pocha) floors instead of dry jhadu sweeping.";
+}
+
 function buildRoomHacks(
   request: PlanRequest,
   kitchenProtocol: string
 ): GeminiPlan["roomHacks"] {
-  const bedroomProtocol = request.hasPurifier
-    ? "Keep bedroom windows sealed during inversion hours and run your room purifier continuously on Auto/Medium."
-    : request.usesIncenseOrCoils
-      ? "Tuck a damp cotton cloth under outer door gaps before bedtime, wet-mop (pocha) floors, and stop burning agarbatti or mosquito coils indoors."
-      : "Tuck a damp cotton cloth under outer door gaps before bedtime, wet-mop (pocha) floors instead of dry jhadu sweeping.";
+  const bedroomProtocol = resolveBedroomProtocol(request);
 
   const bedroomWhy = request.hasPurifier
     ? "Continuous filtration combined with sealed drafts keeps sleeping-room PM2.5 below outdoor spikes."

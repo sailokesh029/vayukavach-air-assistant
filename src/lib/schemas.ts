@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const CommuteModeSchema = z.enum([
+const CommuteModeSchema = z.enum([
   "two_wheeler_auto",
   "metro_ac_bus",
   "car_recirculate",
@@ -10,7 +10,7 @@ export const CommuteModeSchema = z.enum([
 
 export type CommuteMode = z.infer<typeof CommuteModeSchema>;
 
-export const CookingFuelSchema = z.enum([
+const CookingFuelSchema = z.enum([
   "lpg_no_exhaust",
   "lpg_with_exhaust",
   "electric_induction",
@@ -18,7 +18,7 @@ export const CookingFuelSchema = z.enum([
 
 export type CookingFuel = z.infer<typeof CookingFuelSchema>;
 
-export const HouseholdMembersSchema = z
+const HouseholdMembersSchema = z
   .object({
     elderOrRespiratory: z.boolean().default(false),
     schoolChild: z.boolean().default(false),
@@ -28,8 +28,6 @@ export const HouseholdMembersSchema = z
     (m) => m.elderOrRespiratory || m.schoolChild || m.adultCommuter,
     "Select at least one household member profile."
   );
-
-export type HouseholdMembers = z.infer<typeof HouseholdMembersSchema>;
 
 export const PlanRequestSchema = z.object({
   city: z
@@ -64,14 +62,14 @@ export const FollowUpRequestSchema = PlanRequestSchema.extend({
 
 export type FollowUpRequest = z.infer<typeof FollowUpRequestSchema>;
 
-export const RoutineTagSchema = z.enum([
+const RoutineTagSchema = z.enum([
   "avoid",
   "shift",
   "indoor-hack",
   "commute",
 ]);
 
-export const RoomCategorySchema = z.enum([
+const RoomCategorySchema = z.enum([
   "Bedroom",
   "Kitchen",
   "Living Room & Entry",
@@ -231,9 +229,13 @@ export function isDelhiNcrCity(city: string): boolean {
  * When hasPurifier === false, ALL mentions of HEPA, MERV, commercial air purifiers,
  * or DIY box-fan purifiers are forbidden.
  */
-export const FORBIDDEN_EQUIPMENT_PATTERN =
-  /\b(hepa|merv|air\s*purifier|purifiers?|corsi[-\s]*rosenthal|box[-\s]*fan\s*(?:filter|purifier)|diy\s*(?:fan\s*)?(?:filter|purifier)|filter\s*fan)\b/i;
+const FORBIDDEN_EQUIPMENT_PATTERNS = [
+  /\b(?:hepa|merv)\b/i,
+  /\b(?:air\s*purifier|purifiers?)\b/i,
+  /\b(?:corsi[-\s]*rosenthal|box[-\s]*fan\s*(?:filter|purifier))\b/i,
+  /\b(?:diy\s*(?:fan\s*)?(?:filter|purifier)|filter\s*fan)\b/i,
+];
 
 export function containsForbiddenEquipmentTerm(text: string): boolean {
-  return FORBIDDEN_EQUIPMENT_PATTERN.test(text);
+  return FORBIDDEN_EQUIPMENT_PATTERNS.some((pattern) => pattern.test(text));
 }

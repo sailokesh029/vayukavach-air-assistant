@@ -5,7 +5,11 @@ import {
   GROUND_RADIUS,
 } from "./domeConstants";
 import { clamp, type DomeAnimState } from "./domeMath";
-import { drawPolygon, type ProjectionContext } from "./domePrimitives";
+import {
+  drawPolygon,
+  tracePolygonPath,
+  type ProjectionContext,
+} from "./domePrimitives";
 
 function strokeMaskedArcPoints(
   ctx: CanvasRenderingContext2D,
@@ -228,10 +232,7 @@ export function drawInversionLidAndGlassShell(
 
   ctx.save();
   ctx.beginPath();
-  lidQuad.forEach((pt, idx) => {
-    if (idx === 0) ctx.moveTo(pt[0], pt[1]);
-    else ctx.lineTo(pt[0], pt[1]);
-  });
+  tracePolygonPath(ctx, lidQuad);
   ctx.closePath();
 
   const intersectR =

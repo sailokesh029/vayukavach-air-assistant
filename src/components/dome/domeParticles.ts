@@ -61,21 +61,28 @@ function updateInsidePosition(
   }
 }
 
-/**
- * Advances and queues wind-deflected ambient smog particles outside the dome
- * plus indoor cooking/agarbatti/filtered air specks inside the dome.
- */
-export function appendSmogParticles(
+function drawFilledDot(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  radius: number,
+  fillStyle: string
+): void {
+  ctx.fillStyle = fillStyle;
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function appendOutsideParticles(
   p: ProjectionContext,
   drawables: DrawableItem[],
   props: AtmosphericDome3DProps,
   anim: DomeAnimState,
   outsideParticles: OutsideParticle[],
-  insideParticles: InsideParticle[],
   lidCompression: number,
   targetWind: number,
   dt: number,
-  elapsed: number,
   reducedMotion: boolean
 ): void {
   const { ctx, scale, project, smogRgba } = p;
@@ -115,14 +122,23 @@ export function appendSmogParticles(
           ctx.lineTo(trail[0], trail[1]);
           ctx.stroke();
         }
-        ctx.fillStyle = smogRgba(alpha);
-        ctx.beginPath();
-        ctx.arc(pScreen[0], pScreen[1], radiusPx, 0, Math.PI * 2);
-        ctx.fill();
+        drawFilledDot(ctx, pScreen[0], pScreen[1], radiusPx, smogRgba(alpha));
       },
     });
   }
+}
 
+function appendInsideParticles(
+  p: ProjectionContext,
+  drawables: DrawableItem[],
+  anim: DomeAnimState,
+  insideParticles: InsideParticle[],
+  dt: number,
+  elapsed: number,
+  reducedMotion: boolean
+): void {
+  const { ctx, scale, project } = p;
+  const lerpSlow = reducedMotion ? 1 : 1 - Math.exp(-dt * 4);
   const activeInsideCount = clamp(
     Math.round(
       8 +
@@ -146,17 +162,54 @@ export function appendSmogParticles(
       (anim.kitchenPlumeMix > 0.2 || anim.agarbattiMix > 0.2) &&
       anim.purifierMix < 0.7;
     const radiusPx = pt.radius * (isSmokeSpeck ? 1.05 : 0.85) * (scale / 16);
+    const fillStyle = isSmokeSpeck
+      ? rgba(EMBER_RGB, 0.52 * pt.alpha * pt.visibility)
+      : rgba(TEAL_RGB, 0.55 * pt.alpha * pt.visibility);
 
     drawables.push({
       depth: pScreen[2],
       draw: () => {
-        ctx.fillStyle = isSmokeSpeck
-          ? rgba(EMBER_RGB, 0.52 * pt.alpha * pt.visibility)
-          : rgba(TEAL_RGB, 0.55 * pt.alpha * pt.visibility);
-        ctx.beginPath();
-        ctx.arc(pScreen[0], pScreen[1], radiusPx, 0, Math.PI * 2);
-        ctx.fill();
+        drawFilledDot(ctx, pScreen[0], pScreen[1], radiusPx, fillStyle);
       },
     });
   }
+}
+
+/**
+ * Advances and queues wind-deflected ambient smog particles outside the dome
+ * plus indoor cooking/agarbatti/filtered air specks inside the dome.
+ */
+export function appendSmogParticles(
+  p: ProjectionContext,
+  drawables: DrawableItem[],
+  props: AtmosphericDome3DProps,
+  anim: DomeAnimState,
+  outsideParticles: OutsideParticle[],
+  insideParticles: InsideParticle[],
+  lidCompression: number,
+  targetWind: number,
+  dt: number,
+  elapsed: number,
+  reducedMotion: boolean
+): void {
+  appendOutsideParticles(
+    p,
+    drawables,
+    props,
+    anim,
+    outsideParticles,
+    lidCompression,
+    targetWind,
+    dt,
+    reducedMotion
+  );
+  appendInsideParticles(
+    p,
+    drawables,
+    anim,
+    insideParticles,
+    dt,
+    elapsed,
+    reducedMotion
+  );
 }

@@ -22,12 +22,14 @@ vi.mock("recharts", async (importOriginal) => {
     ),
   };
 });
+import axe from "axe-core";
 import { ActionChecklist } from "@/components/ActionChecklist";
 import { AuditDrawer } from "@/components/AuditDrawer";
 import { DoseCompareSlider } from "@/components/DoseCompareSlider";
 import { FollowUpCard } from "@/components/FollowUpCard";
 import { PresetBar } from "@/components/PresetBar";
 import { VayuKavachDashboard } from "@/components/VayuKavachDashboard";
+import { getCpcbCategoryMeta } from "@/lib/cpcb";
 import { computeImpactSummary, DEFAULT_ACTIVE_LEVERS } from "@/lib/impactModel";
 import { buildInstantPreviewPlan } from "@/lib/previewPlan";
 import { HOUSEHOLD_PRESETS } from "@/lib/schemas";
@@ -280,5 +282,59 @@ describe("Interactive React DOM & Keyboard Workflows", () => {
     fireEvent.click(wetSealCheckbox);
     const afterPct = Number(doseBar.getAttribute("aria-valuenow"));
     expect(afterPct).not.toBe(beforePct);
+  });
+
+  it("passes axe-core WCAG ARIA/landmark checks and 4.5:1 contrast across all 6 CPCB tiers", async () => {
+    const request = HOUSEHOLD_PRESETS[0].payload;
+    const telemetry = buildCalibratedFallbackTelemetry("Delhi", "a11y-test");
+    const impact = computeImpactSummary(telemetry, request, DEFAULT_ACTIVE_LEVERS);
+    const { plan, audit } = buildInstantPreviewPlan(telemetry, request, impact);
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        new Response(
+          JSON.stringify({ telemetry, impact, plan, audit }),
+          { status: 200 }
+        )
+      )
+    );
+
+    const { container } = render(
+      <VayuKavachDashboard
+        initialData={{ telemetry, impact, plan, audit }}
+      />
+    );
+    await waitFor(() => {
+      expect(screen.getByText(/Delhi: AQI/i)).toBeTruthy();
+    });
+
+    const results = await axe.run(container, {
+      rules: { "color-contrast": { enabled: false } },
+    });
+    expect(results.violations).toEqual([]);
+
+    const linearize = (ch: number) => {
+      const s = ch / 255;
+      return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    };
+    const relLum = (hex: string) => {
+      const n = Number.parseInt(hex.replace("#", ""), 16);
+      const r = linearize((n >> 16) & 255);
+      const g = linearize((n >> 8) & 255);
+      const b = linearize(n & 255);
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const contrast = (fg: string, bg: string) => {
+      const l1 = relLum(fg);
+      const l2 = relLum(bg);
+      return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    };
+
+    for (const sampleNaqi of [25, 75, 150, 250, 350, 450]) {
+      const meta = getCpcbCategoryMeta(sampleNaqi);
+      expect(contrast(meta.textColorHex, meta.surfaceTintHex)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(meta.textColorHex, "#F7F5F0")).toBeGreaterThanOrEqual(4.5);
+    }
   });
 });

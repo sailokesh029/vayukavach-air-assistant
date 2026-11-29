@@ -30,13 +30,13 @@ export interface GeneratedFollowUpResult {
 const ZERO_EQUIPMENT_REPLACEMENT =
   "Tuck a damp cotton cloth along outer door gaps, wet-mop (pocha) instead of dry sweeping, and avoid agarbatti or mosquito coils indoors.";
 
-const GRAP_STRIP_PATTERN = /\bGRAP\s*(?:Stage\s*[I|V|1-4]+)?\b/gi;
+const GRAP_STRIP_PATTERN = /\bGRAP\s*(?:Stage\s*[IV1-4]+)?\b/gi;
 
 /**
  * Scrubs forbidden purifier/HEPA/DIY-filter mentions when `hasPurifier === false`
  * and strips off-scope GRAP terminology outside Delhi-NCR.
  */
-export function sanitizeTextField(
+function sanitizeTextField(
   text: string,
   hasPurifier: boolean,
   allowGrap: boolean

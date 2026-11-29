@@ -81,10 +81,17 @@ cp .env.example .env.local
 npm run dev
 ```
 
+### Hardening & Security Controls
+- **Bounded API Routes (`executeHouseholdPostRoute`):** All household POST endpoints (`/api/plan`, `/api/telemetry`, `/api/followup`) plus `/api/locate` share bounded per-IP fixed-window rate limiting (`HTTP 429` + `Retry-After`) and a `16 KB` request payload cap (`HTTP 413`) with strict Zod schema validation.
+- **Prompt Isolation & Output Sanitization:** Strips ASCII control characters from follow-up queries, wraps untrusted user prompts inside explicit `<household_question>` delimiters, and scrubs forbidden purifier/HEPA or off-scope GRAP terms post-generation.
+- **Security Headers & WCAG AA Contrast:** Enforces `Content-Security-Policy`, `Strict-Transport-Security`, `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy`, `X-Permitted-Cross-Domain-Policies`, and `poweredByHeader: false` in `next.config.ts`, paired with WCAG 2.1 AA (`>= 4.5:1`) CPCB text ink tokens.
+
 ### Verification Suite
 ```bash
-npm test        # Vitest unit tests (schemas, CPCB, mocked Open-Meteo, dose math, sanitizer)
-npm run typecheck  # Strict TypeScript check (tsc --noEmit)
-npm run lint       # ESLint + React 19 / Next.js 16 checks
-npm run build      # Production Next.js build verification
+npm test             # Vitest unit, canvas, API, and jsdom interaction/axe-core tests
+npm run test:coverage # V8 code coverage across lib, API routes, components, and 3D dome
+npm run typecheck    # Strict TypeScript check (tsc --noEmit)
+npm run lint         # ESLint + Next.js 16 + SonarJS complexity & code-quality rules
+npm run build        # Production Next.js build verification
+npm run verify       # Full local verification gate (typecheck + lint + test:coverage + build)
 ```

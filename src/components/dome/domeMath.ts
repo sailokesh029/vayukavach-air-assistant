@@ -63,7 +63,7 @@ export interface RotationTrig {
 export const clamp = (v: number, min: number, max: number): number =>
   Math.min(max, Math.max(min, v));
 
-export const randRange = (min: number, max: number): number =>
+const randRange = (min: number, max: number): number =>
   min + Math.random() * (max - min);
 
 /**

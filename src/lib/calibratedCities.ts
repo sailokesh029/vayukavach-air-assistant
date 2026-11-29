@@ -15,7 +15,7 @@ export interface CalibratedCityProfile {
   tempC: number;
 }
 
-export const CALIBRATED_CITIES: Record<string, CalibratedCityProfile> = {
+const CALIBRATED_CITIES: Record<string, CalibratedCityProfile> = {
   delhi: {
     resolvedName: "Delhi",
     stateOrRegion: "NCT Delhi",

@@ -14,6 +14,45 @@ interface CustomHouseholdFormProps {
   ) => void;
 }
 
+interface SelectControlProps {
+  id: string;
+  label: string;
+  value: string;
+  options: ReadonlyArray<{ value: string; label: string }>;
+  onChange: (value: string) => void;
+}
+
+function SelectControl({
+  id,
+  label,
+  value,
+  options,
+  onChange,
+}: SelectControlProps) {
+  return (
+    <div className="lg:col-span-3">
+      <label
+        htmlFor={id}
+        className="block text-xs font-medium text-[var(--text-secondary)] mb-1"
+      >
+        {label}
+      </label>
+      <select
+        id={id}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="vk-focusable h-10 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
+      >
+        {options.map((item) => (
+          <option key={item.value} value={item.value}>
+            {item.label}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
 /**
  * Collapsible custom household form for arbitrary Indian city entry,
  * primary commute, kitchen fuel, purifier ownership, and member profiles.
@@ -58,57 +97,31 @@ export function CustomHouseholdForm({
         />
       </div>
 
-      <div className="lg:col-span-3">
-        <label
-          htmlFor="vk-commute"
-          className="block text-xs font-medium text-[var(--text-secondary)] mb-1"
-        >
-          Primary Commute Mode
-        </label>
-        <select
-          id="vk-commute"
-          value={formState.commuteMode}
-          onChange={(e) =>
-            onChangeForm(
-              { ...formState, commuteMode: e.target.value as CommuteMode },
-              true
-            )
-          }
-          className="vk-focusable h-10 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
-        >
-          {COMMUTE_LABELS.map((item) => (
-            <option key={item.value} value={item.value}>
-              {item.label}
-            </option>
-          ))}
-        </select>
-      </div>
+      <SelectControl
+        id="vk-commute"
+        label="Primary Commute Mode"
+        value={formState.commuteMode}
+        options={COMMUTE_LABELS}
+        onChange={(value) =>
+          onChangeForm(
+            { ...formState, commuteMode: value as CommuteMode },
+            true
+          )
+        }
+      />
 
-      <div className="lg:col-span-3">
-        <label
-          htmlFor="vk-cooking"
-          className="block text-xs font-medium text-[var(--text-secondary)] mb-1"
-        >
-          Kitchen Fuel &amp; Exhaust
-        </label>
-        <select
-          id="vk-cooking"
-          value={formState.cookingFuel}
-          onChange={(e) =>
-            onChangeForm(
-              { ...formState, cookingFuel: e.target.value as CookingFuel },
-              true
-            )
-          }
-          className="vk-focusable h-10 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
-        >
-          {COOKING_LABELS.map((item) => (
-            <option key={item.value} value={item.value}>
-              {item.label}
-            </option>
-          ))}
-        </select>
-      </div>
+      <SelectControl
+        id="vk-cooking"
+        label="Kitchen Fuel & Exhaust"
+        value={formState.cookingFuel}
+        options={COOKING_LABELS}
+        onChange={(value) =>
+          onChangeForm(
+            { ...formState, cookingFuel: value as CookingFuel },
+            true
+          )
+        }
+      />
 
       <div className="lg:col-span-3 flex items-center gap-2">
         <button

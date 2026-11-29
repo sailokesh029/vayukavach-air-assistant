@@ -23,6 +23,34 @@ interface AtmosphericHero3DProps {
   selectedHourOfDay?: number | null;
 }
 
+function resolveInspectedHour(
+  telemetry: CityTelemetry,
+  selectedHourOfDay: number | null
+): InspectedHourTelemetry | null {
+  if (selectedHourOfDay === null) return null;
+  const pt = telemetry.hourly.find((h) => h.hourOfDay === selectedHourOfDay);
+  if (!pt) return null;
+
+  const hourNaqi = computeSubIndex("PM2.5", pt.pm25);
+  const hourMeta = getCpcbCategoryMeta(hourNaqi);
+  let hourRisk: "HIGH" | "MODERATE" | "LOW" = "MODERATE";
+  if (pt.windSpeedKmh < 5 && pt.relativeHumidityPct >= 70) {
+    hourRisk = "HIGH";
+  } else if (pt.windSpeedKmh >= 10) {
+    hourRisk = "LOW";
+  }
+
+  return {
+    hourLabel: pt.hourLabel,
+    pm25: pt.pm25,
+    windSpeedKmh: pt.windSpeedKmh,
+    inversionRisk: hourRisk,
+    naqi: hourNaqi,
+    colorHex: hourMeta.colorHex,
+    textColorHex: hourMeta.textColorHex,
+  };
+}
+
 export function AtmosphericHero3D({
   telemetry,
   impact,
@@ -33,30 +61,7 @@ export function AtmosphericHero3D({
   const { cpcb, inversion, safeWindow, current } = telemetry;
   const { hasPurifier } = request;
   const zone = computeActiveZoneExposure(telemetry, request, activeLevers);
-
-  let inspectedHour: InspectedHourTelemetry | null = null;
-  if (selectedHourOfDay !== null) {
-    const pt = telemetry.hourly.find((h) => h.hourOfDay === selectedHourOfDay);
-    if (pt) {
-      const hourNaqi = computeSubIndex("PM2.5", pt.pm25);
-      const hourMeta = getCpcbCategoryMeta(hourNaqi);
-      const hourRisk: "HIGH" | "MODERATE" | "LOW" =
-        pt.windSpeedKmh < 5 && pt.relativeHumidityPct >= 70
-          ? "HIGH"
-          : pt.windSpeedKmh >= 10
-            ? "LOW"
-            : "MODERATE";
-      inspectedHour = {
-        hourLabel: pt.hourLabel,
-        pm25: pt.pm25,
-        windSpeedKmh: pt.windSpeedKmh,
-        inversionRisk: hourRisk,
-        naqi: hourNaqi,
-        colorHex: hourMeta.colorHex,
-        textColorHex: hourMeta.textColorHex,
-      };
-    }
-  }
+  const inspectedHour = resolveInspectedHour(telemetry, selectedHourOfDay);
 
   // Precision Radial CPCB gauge geometry (112x112 viewBox, radius 44)
   const radius = 44;

@@ -59,6 +59,12 @@ function appendOuterAndMainTowers(
   });
 }
 
+const COOKING_BAY_FILL: Record<AtmosphericDome3DProps["request"]["cookingFuel"], string> = {
+  electric_induction: "rgba(14, 165, 233, 0.34)",
+  lpg_with_exhaust: "rgba(245, 158, 11, 0.42)",
+  lpg_no_exhaust: "rgba(234, 88, 12, 0.55)",
+};
+
 function appendKitchenBay(
   p: ProjectionContext,
   drawables: DrawableItem[],
@@ -78,11 +84,7 @@ function appendKitchenBay(
     depth: kitchenCenter[2] - 0.5,
     draw: () => {
       const isInduction = cookingFuel === "electric_induction";
-      const bayFill = isInduction
-        ? "rgba(14, 165, 233, 0.34)"
-        : cookingFuel === "lpg_with_exhaust"
-          ? "rgba(245, 158, 11, 0.42)"
-          : "rgba(234, 88, 12, 0.55)";
+      const bayFill = COOKING_BAY_FILL[cookingFuel];
       drawPolygon(ctx, kitchenQuad, bayFill, isInduction ? "#0284C7" : "#EA580C", 1.2);
       ctx.fillStyle = isInduction
         ? "rgba(15, 118, 110, 0.85)"

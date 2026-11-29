@@ -53,10 +53,11 @@ function extractNormalizedCity(address?: NominatimAddress): string | null {
 
   if (!rawCity) return null;
 
-  // Strip administrative suffixes and preserve characters matching PlanRequestSchema.city
-  return rawCity
-    .replace(/\s+(District|Division|Municipal Corporation)$/i, "")
-    .replace(/[^a-zA-Z0-9\s,.\-]/g, "")
+  // Collapse whitespace first so trailing suffix match runs in linear time
+  const normalized = rawCity.replace(/\s+/g, " ").trim();
+  return normalized
+    .replace(/ (?:District|Division|Municipal Corporation)$/i, "")
+    .replace(/[^a-zA-Z0-9\s,.-]/g, "")
     .trim()
     .slice(0, 60);
 }

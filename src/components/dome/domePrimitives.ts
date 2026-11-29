@@ -60,6 +60,16 @@ export function createProjectionContext(
   return { ctx, trig, originX, originY, scale, smogRgba, project, circlePoints };
 }
 
+export function tracePolygonPath(
+  ctx: CanvasRenderingContext2D,
+  pts: Array<[number, number, number]>
+): void {
+  pts.forEach((pt, idx) => {
+    if (idx === 0) ctx.moveTo(pt[0], pt[1]);
+    else ctx.lineTo(pt[0], pt[1]);
+  });
+}
+
 export function drawPolygon(
   ctx: CanvasRenderingContext2D,
   pts: Array<[number, number, number]>,
@@ -68,10 +78,7 @@ export function drawPolygon(
   lineWidth = 1
 ): void {
   ctx.beginPath();
-  pts.forEach((pt, idx) => {
-    if (idx === 0) ctx.moveTo(pt[0], pt[1]);
-    else ctx.lineTo(pt[0], pt[1]);
-  });
+  tracePolygonPath(ctx, pts);
   ctx.closePath();
   if (fill) {
     ctx.fillStyle = fill;
