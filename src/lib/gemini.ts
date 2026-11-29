@@ -53,6 +53,10 @@ const PLAN_RESPONSE_SCHEMA: Schema = {
     },
     familyDirectives: {
       type: Type.ARRAY,
+      minItems: "1",
+      maxItems: "4",
+      description:
+        "1 to 3 concise role-specific alerts matching the active household members.",
       items: {
         type: Type.OBJECT,
         properties: {
@@ -65,6 +69,10 @@ const PLAN_RESPONSE_SCHEMA: Schema = {
     },
     routineBlocks: {
       type: Type.ARRAY,
+      minItems: "4",
+      maxItems: "5",
+      description:
+        "Provide 4 chronological time-of-day blocks: morning lockdown, school/work commute, cleanest 2h window, and evening seal.",
       items: {
         type: Type.OBJECT,
         properties: {
@@ -81,6 +89,10 @@ const PLAN_RESPONSE_SCHEMA: Schema = {
     },
     roomHacks: {
       type: Type.ARRAY,
+      minItems: "4",
+      maxItems: "4",
+      description:
+        "Provide all 4 room protocols: Bedroom, Kitchen, Living Room & Entry, and Commute.",
       items: {
         type: Type.OBJECT,
         properties: {
@@ -225,7 +237,7 @@ async function generateStructuredJsonWithFallback<T>(
             responseMimeType: "application/json",
             responseSchema: params.responseSchema,
             temperature: params.temperature,
-            maxOutputTokens: 1100,
+            maxOutputTokens: 1400,
             abortSignal: AbortSignal.timeout(GEMINI_ATTEMPT_TIMEOUT_MS),
           },
         }),
@@ -289,7 +301,7 @@ export async function generateAirQualityPlan(
       await generateStructuredJsonWithFallback(
         ai,
         {
-          contents: `Generate a structured, hyper-local winter air quality action plan for this Indian household in ${telemetry.resolvedName}.`,
+          contents: `Generate a structured, hyper-local winter air quality action plan for this Indian household in ${telemetry.resolvedName}. Include 4 chronological routineBlocks, all 4 roomHacks (Bedroom, Kitchen, Living Room & Entry, Commute), and directives matching active household members.`,
           systemInstruction,
           responseSchema: PLAN_RESPONSE_SCHEMA,
           temperature: 0.25,
