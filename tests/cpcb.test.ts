@@ -53,4 +53,33 @@ describe("CPCB NAQI & Delhi-NCR GRAP Engine", () => {
       expect(assessment.grap).toBeNull();
     }
   });
+
+  it("clamps invalid/negative inputs to 0 and caps extreme values at 500 across pollutants", () => {
+    expect(computeSubIndex("NO2", -10)).toBe(0);
+    expect(computeSubIndex("SO2", Number.NaN)).toBe(0);
+    expect(computeSubIndex("O3", 5000)).toBe(500);
+    expect(computeSubIndex("CO", 60)).toBe(500);
+
+    const moderateNcr = computeCpcbNaqi("Faridabad", {
+      pm25: 55,
+      pm10: 90,
+      no2: 35,
+      so2: 10,
+      coUgM3: 800,
+      o3: 40,
+    });
+    expect(moderateNcr.advisoryScope).toBe("DELHI_NCR_GRAP");
+    expect(moderateNcr.grap?.stage).toBeNull();
+    expect(moderateNcr.grap?.label).toBe("Below GRAP Stage I");
+
+    const stageThree = computeCpcbNaqi("Ghaziabad", {
+      pm25: 270,
+      pm10: 360,
+      no2: 80,
+      so2: 18,
+      coUgM3: 1500,
+      o3: 42,
+    });
+    expect(stageThree.grap?.stage).toBe("Stage III");
+  });
 });

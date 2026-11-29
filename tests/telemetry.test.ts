@@ -149,4 +149,49 @@ describe("Telemetry Engine (Mocked Open-Meteo & Calibrated Fallback)", () => {
     expect(inversion.riskLevel).toBe("LOW");
     expect(inversion.trapActive).toBe(false);
   });
+
+  it("handles empty series safely and falls back when geocoding/AQ series are incomplete", async () => {
+    const emptyWindow = findCleanestTwoHourWindow([]);
+    expect(emptyWindow.avgPm25).toBe(0);
+    const emptyInv = analyzeThermalInversion([], emptyWindow);
+    expect(emptyInv.riskLevel).toBe("LOW");
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes("geocoding-api.open-meteo.com")) {
+          return new Response(
+            JSON.stringify({
+              results: [
+                {
+                  name: "Pune",
+                  country_code: "US",
+                  latitude: 0,
+                  longitude: 0,
+                },
+                {
+                  name: "Pune",
+                  admin1: "Maharashtra",
+                  country_code: "IN",
+                  latitude: 18.52,
+                  longitude: 73.85,
+                  timezone: "Asia/Kolkata",
+                },
+              ],
+            }),
+            { status: 200 }
+          );
+        }
+        return new Response(
+          JSON.stringify({ hourly: { time: ["2026-11-27T08:00"] } }),
+          { status: 200 }
+        );
+      })
+    );
+
+    const incomplete = await getCityTelemetry("Pune");
+    expect(incomplete.source).toBe("calibrated-fallback");
+    expect(incomplete.fallbackReason).toContain("Incomplete Open-Meteo");
+  });
 });

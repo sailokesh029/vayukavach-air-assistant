@@ -2,38 +2,31 @@ import { NextResponse } from "next/server";
 
 export const maxDuration = 10;
 
-interface NominatimReverseResponse {
-  address?: {
-    city?: string;
-    town?: string;
-    village?: string;
-    municipality?: string;
-    state_district?: string;
-    county?: string;
-    state?: string;
-  };
+const LOCATE_TIMEOUT_MS = 4500;
+
+interface NominatimAddress {
+  city?: string;
+  town?: string;
+  village?: string;
+  municipality?: string;
+  state_district?: string;
+  county?: string;
+  state?: string;
 }
 
-export async function GET(request: Request) {
-  const { searchParams } = new URL(request.url);
-  const rawLat = searchParams.get("lat");
-  const rawLon = searchParams.get("lon");
+interface NominatimReverseResponse {
+  address?: NominatimAddress;
+}
 
-  if (
-    rawLat === null ||
-    rawLon === null ||
-    rawLat.trim() === "" ||
-    rawLon.trim() === ""
-  ) {
-    return NextResponse.json(
-      { error: "Valid latitude and longitude coordinates are required." },
-      { status: 400 }
-    );
+function parseCoordinatePair(
+  rawLat: string | null,
+  rawLon: string | null
+): { lat: number; lon: number } | null {
+  if (!rawLat?.trim() || !rawLon?.trim()) {
+    return null;
   }
-
   const lat = Number(rawLat);
   const lon = Number(rawLon);
-
   if (
     !Number.isFinite(lat) ||
     !Number.isFinite(lon) ||
@@ -42,6 +35,43 @@ export async function GET(request: Request) {
     lon < -180 ||
     lon > 180
   ) {
+    return null;
+  }
+  return { lat, lon };
+}
+
+function extractNormalizedCity(address?: NominatimAddress): string | null {
+  const rawCity =
+    address?.city ??
+    address?.town ??
+    address?.municipality ??
+    address?.village ??
+    address?.state_district ??
+    address?.county ??
+    address?.state;
+
+  if (!rawCity) return null;
+
+  // Strip administrative suffixes and preserve characters matching PlanRequestSchema.city
+  return rawCity
+    .replace(/\s+(District|Division|Municipal Corporation)$/i, "")
+    .replace(/[^a-zA-Z0-9\s,.\-]/g, "")
+    .trim()
+    .slice(0, 60);
+}
+
+/**
+ * Reverse-geocodes browser GPS coordinates via OpenStreetMap Nominatim into a
+ * schema-compatible Indian city name.
+ */
+export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const coords = parseCoordinatePair(
+    searchParams.get("lat"),
+    searchParams.get("lon")
+  );
+
+  if (!coords) {
     return NextResponse.json(
       { error: "Valid latitude and longitude coordinates are required." },
       { status: 400 }
@@ -49,15 +79,16 @@ export async function GET(request: Request) {
   }
 
   try {
-    const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat.toFixed(
+    const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${coords.lat.toFixed(
       4
-    )}&lon=${lon.toFixed(4)}&zoom=10&addressdetails=1`;
+    )}&lon=${coords.lon.toFixed(4)}&zoom=10&addressdetails=1`;
+
     const res = await fetch(url, {
       headers: {
         Accept: "application/json",
         "User-Agent": "VayuKavach/1.0 (https://vayukavach-air-assistant.vercel.app)",
       },
-      signal: AbortSignal.timeout(4500),
+      signal: AbortSignal.timeout(LOCATE_TIMEOUT_MS),
     });
 
     if (!res.ok) {
@@ -68,29 +99,14 @@ export async function GET(request: Request) {
     }
 
     const json = (await res.json()) as NominatimReverseResponse;
-    const addr = json.address;
-    const rawCity =
-      addr?.city ??
-      addr?.town ??
-      addr?.municipality ??
-      addr?.village ??
-      addr?.state_district ??
-      addr?.county ??
-      addr?.state;
+    const cleaned = extractNormalizedCity(json.address);
 
-    if (!rawCity) {
+    if (cleaned === null) {
       return NextResponse.json(
         { error: "Could not match a named city at your coordinates." },
         { status: 404 }
       );
     }
-
-    // Keep characters compatible with PlanRequestSchema.city validation
-    const cleaned = rawCity
-      .replace(/\s+(District|Division|Municipal Corporation)$/i, "")
-      .replace(/[^a-zA-Z0-9\s,.\-]/g, "")
-      .trim()
-      .slice(0, 60);
 
     if (cleaned.length < 2) {
       return NextResponse.json(

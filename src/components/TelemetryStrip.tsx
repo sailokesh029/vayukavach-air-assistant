@@ -83,7 +83,7 @@ export function TelemetryStrip({ telemetry }: TelemetryStripProps) {
                     : "var(--accent-surface)",
                   color: exceedsPm25Limit
                     ? cpcb.colorHex
-                    : "var(--accent-primary)",
+                    : "var(--accent-ink)",
                 }}
               >
                 {exceedsPm25Limit

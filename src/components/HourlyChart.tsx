@@ -1,6 +1,5 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
 import {
   Area,
   AreaChart,
@@ -13,6 +12,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { useIsClient } from "@/hooks/useClientEnv";
 import type { HourlyDosePoint } from "@/lib/impactModel";
 import type { SafeWindow } from "@/lib/telemetry";
 
@@ -21,16 +21,6 @@ interface HourlyChartProps {
   safeWindow: SafeWindow;
   selectedHourOfDay?: number | null;
   onHoverHour?: (hourOfDay: number | null) => void;
-}
-
-const emptySubscribe = () => () => {};
-
-function useIsClient(): boolean {
-  return useSyncExternalStore(
-    emptySubscribe,
-    () => true,
-    () => false
-  );
 }
 
 interface TooltipPayloadEntry {
@@ -98,7 +88,7 @@ export function HourlyChart({
             Baseline vs. protected routine (µg/m³) - hover chart to scrub the 3D scene by hour
           </p>
         </div>
-        <span className="rounded-full bg-[var(--accent-surface)]/65 px-3 py-1 text-xs font-semibold text-[var(--accent-primary)] tabular-nums">
+        <span className="rounded-full bg-[var(--accent-surface)]/75 px-3 py-1 text-xs font-semibold text-[var(--accent-ink)] tabular-nums">
           {hoveredPoint
             ? `3D at ${hoveredPoint.hourLabel}: ${hoveredPoint.ambientPm25} µg/m³`
             : `Safe band: ${safeWindow.startLabel} to ${safeWindow.endLabel}`}

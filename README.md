@@ -26,19 +26,19 @@ PresetBar (4 Presets · Near Me GPS · 0ms Commute/Equipment Toggles · Custom H
    │  POST /api/plan       (Zod PlanRequestSchema -> HTTP 400 on invalid payload)
    │  POST /api/followup   (Grounded Q&A using live city CPCB telemetry)
    ▼
-src/app/api/* (Node/Next.js App Router)
-   ├──► Layer 3A: src/lib/telemetry.ts + src/lib/cpcb.ts
+src/app/api/* (Next.js App Router + src/lib/apiValidation.ts)
+   ├──► Layer 3A: src/lib/telemetry.ts + telemetryAnalysis.ts + cpcb.ts
    │       Open-Meteo Geocoding + Parallel AQ & Weather (revalidate: 900, 5s timeout)
    │       -> CPCB NAQI + Delhi-NCR GRAP + Inversion Index + 2h Safe Window
-   │       -> Calibrated Indian City Fallback if API unavailable
-   ├──► Layer 3B: src/lib/impactModel.ts (Pure client/server parity)
+   │       -> Calibrated Indian City Fallback (calibratedCities.ts) if API unavailable
+   ├──► Layer 3B: src/lib/impactModel.ts + zoneExposure.ts + impactConstants.ts
    │       4-Microenvironment Inhaled Dose (µg/day) + Berkeley Earth Cig Eq + Weekly CO2e
-   └──► Layer 4: src/lib/gemini.ts (@google/genai · gemini-3.1-flash-lite -> gemini-3.5-flash-lite)
-           Strict OpenAPI responseSchema JSON + 7.5s Timeout + Post-Generation Sanitizer
+   └──► Layer 4: src/lib/gemini.ts + geminiSchemas.ts + sanitizer.ts
+           Structured OpenAPI responseSchema + 7.5s Timeout + Post-Generation Sanitizer
            -> Instant /api/telemetry preview + background live Gemini advisory enrichment
    │
    ▼
-Interactive UI (AtmosphericHero3D · AtmosphericDome3D · PresetBar · TelemetryStrip · DoseCompareSlider · HourlyChart · WhatIfSimulator · ActionChecklist · FollowUpCard · AuditDrawer)
+Modular UI (useAirQualityDashboard · AtmosphericHero3D · dome/* · PresetBar · CustomHouseholdForm · TelemetryStrip · DoseCompareSlider · HourlyChart · WhatIfSimulator · ActionChecklist · FollowUpCard · AuditDrawer)
 ```
 
 ### GenAI Guardrails

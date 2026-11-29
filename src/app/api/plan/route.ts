@@ -1,34 +1,27 @@
 import { NextResponse } from "next/server";
-import { PlanRequestSchema } from "@/lib/schemas";
-import { getCityTelemetry } from "@/lib/telemetry";
+import { parseJsonBody } from "@/lib/apiValidation";
+import { generateAirQualityPlan } from "@/lib/gemini";
 import {
   computeImpactSummary,
   DEFAULT_ACTIVE_LEVERS,
 } from "@/lib/impactModel";
-import { generateAirQualityPlan } from "@/lib/gemini";
+import { PlanRequestSchema } from "@/lib/schemas";
+import { getCityTelemetry } from "@/lib/telemetry";
 
 export const maxDuration = 30;
 
+/**
+ * Generates live telemetry, 4-zone dose calculations, and Gemini AI advisory
+ * for a validated Indian household profile.
+ */
 export async function POST(request: Request) {
-  let rawBody: unknown;
-  try {
-    rawBody = await request.json();
-  } catch {
-    return NextResponse.json(
-      { error: "Malformed JSON request body." },
-      { status: 400 }
-    );
-  }
-
-  const parsed = PlanRequestSchema.safeParse(rawBody);
-  if (!parsed.success) {
-    return NextResponse.json(
-      {
-        error: "Invalid household or city parameters.",
-        fieldErrors: parsed.error.flatten().fieldErrors,
-      },
-      { status: 400 }
-    );
+  const parsed = await parseJsonBody(
+    request,
+    PlanRequestSchema,
+    "Invalid household or city parameters."
+  );
+  if (!parsed.ok) {
+    return parsed.response;
   }
 
   try {
@@ -45,12 +38,7 @@ export async function POST(request: Request) {
       impact
     );
 
-    return NextResponse.json({
-      telemetry,
-      impact,
-      plan,
-      audit,
-    });
+    return NextResponse.json({ telemetry, impact, plan, audit });
   } catch {
     return NextResponse.json(
       { error: "Unable to generate air quality plan right now." },

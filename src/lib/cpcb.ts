@@ -1,22 +1,30 @@
 import { isDelhiNcrCity } from "./schemas";
+import {
+  CPCB_BREAKPOINTS,
+  CPCB_CATEGORY_METADATA,
+  MAX_CPCB_NAQI,
+  round1,
+  UG_PER_MG,
+  type CategoryMetadata,
+  type CpcbCategory,
+  type PollutantKey,
+} from "./cpcbConstants";
 
-export type CpcbCategory =
-  | "Good"
-  | "Satisfactory"
-  | "Moderate"
-  | "Poor"
-  | "Very Poor"
-  | "Severe";
-
-export type PollutantKey = "PM2.5" | "PM10" | "NO2" | "SO2" | "CO" | "O3";
+export type { CpcbCategory, PollutantKey };
 
 export interface PollutantReadings {
-  pm25: number; // µg/m³
-  pm10: number; // µg/m³
-  no2: number; // µg/m³
-  so2: number; // µg/m³
-  coUgM3: number; // µg/m³ (Open-Meteo unit; converted to mg/m³ for CPCB)
-  o3: number; // µg/m³
+  /** Fine particulate matter concentration in µg/m³. */
+  pm25: number;
+  /** Coarse particulate matter concentration in µg/m³. */
+  pm10: number;
+  /** Nitrogen dioxide concentration in µg/m³. */
+  no2: number;
+  /** Sulfur dioxide concentration in µg/m³. */
+  so2: number;
+  /** Carbon monoxide in µg/m³ (Open-Meteo unit; converted to mg/m³ for CPCB). */
+  coUgM3: number;
+  /** Ozone concentration in µg/m³. */
+  o3: number;
 }
 
 export interface SubIndexBreakdown {
@@ -44,75 +52,20 @@ export interface CpcbAssessment {
   subIndices: SubIndexBreakdown[];
 }
 
-interface Breakpoint {
-  cLow: number;
-  cHigh: number;
-  iLow: number;
-  iHigh: number;
-}
-
-// Official India CPCB National Air Quality Index (NAQI) breakpoints
-const BREAKPOINTS: Record<PollutantKey, Breakpoint[]> = {
-  "PM2.5": [
-    { cLow: 0, cHigh: 30, iLow: 0, iHigh: 50 },
-    { cLow: 30, cHigh: 60, iLow: 51, iHigh: 100 },
-    { cLow: 60, cHigh: 90, iLow: 101, iHigh: 200 },
-    { cLow: 90, cHigh: 120, iLow: 201, iHigh: 300 },
-    { cLow: 120, cHigh: 250, iLow: 301, iHigh: 400 },
-    { cLow: 250, cHigh: 500, iLow: 401, iHigh: 500 },
-  ],
-  PM10: [
-    { cLow: 0, cHigh: 50, iLow: 0, iHigh: 50 },
-    { cLow: 50, cHigh: 100, iLow: 51, iHigh: 100 },
-    { cLow: 100, cHigh: 250, iLow: 101, iHigh: 200 },
-    { cLow: 250, cHigh: 350, iLow: 201, iHigh: 300 },
-    { cLow: 350, cHigh: 430, iLow: 301, iHigh: 400 },
-    { cLow: 430, cHigh: 600, iLow: 401, iHigh: 500 },
-  ],
-  NO2: [
-    { cLow: 0, cHigh: 40, iLow: 0, iHigh: 50 },
-    { cLow: 40, cHigh: 80, iLow: 51, iHigh: 100 },
-    { cLow: 80, cHigh: 180, iLow: 101, iHigh: 200 },
-    { cLow: 180, cHigh: 280, iLow: 201, iHigh: 300 },
-    { cLow: 280, cHigh: 400, iLow: 301, iHigh: 400 },
-    { cLow: 400, cHigh: 600, iLow: 401, iHigh: 500 },
-  ],
-  SO2: [
-    { cLow: 0, cHigh: 40, iLow: 0, iHigh: 50 },
-    { cLow: 40, cHigh: 80, iLow: 51, iHigh: 100 },
-    { cLow: 80, cHigh: 380, iLow: 101, iHigh: 200 },
-    { cLow: 380, cHigh: 800, iLow: 201, iHigh: 300 },
-    { cLow: 800, cHigh: 1600, iLow: 301, iHigh: 400 },
-    { cLow: 1600, cHigh: 2200, iLow: 401, iHigh: 500 },
-  ],
-  CO: [
-    { cLow: 0, cHigh: 1.0, iLow: 0, iHigh: 50 },
-    { cLow: 1.0, cHigh: 2.0, iLow: 51, iHigh: 100 },
-    { cLow: 2.0, cHigh: 10.0, iLow: 101, iHigh: 200 },
-    { cLow: 10.0, cHigh: 17.0, iLow: 201, iHigh: 300 },
-    { cLow: 17.0, cHigh: 34.0, iLow: 301, iHigh: 400 },
-    { cLow: 34.0, cHigh: 50.0, iLow: 401, iHigh: 500 },
-  ],
-  O3: [
-    { cLow: 0, cHigh: 50, iLow: 0, iHigh: 50 },
-    { cLow: 50, cHigh: 100, iLow: 51, iHigh: 100 },
-    { cLow: 100, cHigh: 168, iLow: 101, iHigh: 200 },
-    { cLow: 168, cHigh: 208, iLow: 201, iHigh: 300 },
-    { cLow: 208, cHigh: 748, iLow: 301, iHigh: 400 },
-    { cLow: 748, cHigh: 950, iLow: 401, iHigh: 500 },
-  ],
-};
-
+/**
+ * Computes the linear CPCB National AQI sub-index (0–500) for a pollutant.
+ * Non-finite or negative concentrations are clamped to 0.
+ */
 export function computeSubIndex(
   pollutant: PollutantKey,
   concentration: number
 ): number {
   const safeVal = Math.max(0, Number.isFinite(concentration) ? concentration : 0);
-  const ranges = BREAKPOINTS[pollutant];
+  const ranges = CPCB_BREAKPOINTS[pollutant];
   const last = ranges[ranges.length - 1];
 
   if (safeVal >= last.cHigh) {
-    return 500;
+    return MAX_CPCB_NAQI;
   }
 
   for (const bp of ranges) {
@@ -122,76 +75,24 @@ export function computeSubIndex(
     }
   }
 
-  return 500;
+  return MAX_CPCB_NAQI;
 }
 
-const CATEGORY_METADATA: Array<{
-  max: number;
-  category: CpcbCategory;
-  colorHex: string;
-  surfaceTintHex: string;
-  advisory: string;
-}> = [
-  {
-    max: 50,
-    category: "Good",
-    colorHex: "#15803D",
-    surfaceTintHex: "#DCFCE7",
-    advisory:
-      "Minimal health impact. Normal outdoor exercise and cross-ventilation are safe.",
-  },
-  {
-    max: 100,
-    category: "Satisfactory",
-    colorHex: "#65A30D",
-    surfaceTintHex: "#ECFCCB",
-    advisory:
-      "Minor breathing discomfort possible for ultra-sensitive elders or asthmatics during peak traffic.",
-  },
-  {
-    max: 200,
-    category: "Moderate",
-    colorHex: "#CA8A04",
-    surfaceTintHex: "#FEF9C3",
-    advisory:
-      "Breathing discomfort possible for children, elders, and people with asthma or heart disease. Prefer afternoon outdoor windows.",
-  },
-  {
-    max: 300,
-    category: "Poor",
-    colorHex: "#EA580C",
-    surfaceTintHex: "#FFEDD5",
-    advisory:
-      "Prolonged exposure causes breathing discomfort for most residents. Avoid morning walks and wear a fitted N95 in traffic.",
-  },
-  {
-    max: 400,
-    category: "Very Poor",
-    colorHex: "#DC2626",
-    surfaceTintHex: "#FEE2E2",
-    advisory:
-      "Respiratory illness risk on prolonged exposure. Keep elders and schoolchildren indoors during inversion hours; run exhaust during cooking only.",
-  },
-  {
-    max: 500,
-    category: "Severe",
-    colorHex: "#881337",
-    surfaceTintHex: "#FFE4E6",
-    advisory:
-      "Health emergency: affects healthy people and severely impacts elders and children. Seal entry drafts, halt outdoor exertion, and mandate fitted N95 outdoors.",
-  },
-];
-
-export function getCpcbCategoryMeta(naqi: number) {
-  const clamped = Math.max(0, Math.min(500, Math.round(naqi)));
+/**
+ * Returns the CPCB severity band metadata (category, badge colors, advisory)
+ * for a numeric NAQI score clamped between 0 and 500.
+ */
+export function getCpcbCategoryMeta(naqi: number): CategoryMetadata {
+  const safeNaqi = Number.isFinite(naqi) ? naqi : 0;
+  const clamped = Math.max(0, Math.min(MAX_CPCB_NAQI, Math.round(safeNaqi)));
   return (
-    CATEGORY_METADATA.find((item) => clamped <= item.max) ??
-    CATEGORY_METADATA[CATEGORY_METADATA.length - 1]
+    CPCB_CATEGORY_METADATA.find((item) => clamped <= item.max) ??
+    CPCB_CATEGORY_METADATA[CPCB_CATEGORY_METADATA.length - 1]
   );
 }
 
 /**
- * GRAP (Graded Response Action Plan) applies strictly to Delhi-NCR under CAQM.
+ * Resolves Delhi-NCR GRAP (Graded Response Action Plan) stages under CAQM.
  */
 function resolveDelhiNcrGrap(naqi: number): GrapInfo {
   if (naqi > 450) {
@@ -234,50 +135,38 @@ function resolveDelhiNcrGrap(naqi: number): GrapInfo {
   };
 }
 
+/**
+ * Evaluates full CPCB NAQI assessment for an Indian city from raw readings.
+ * Overall NAQI equals the maximum pollutant sub-index, and GRAP stages apply
+ * exclusively to Delhi-NCR cities.
+ */
 export function computeCpcbNaqi(
   city: string,
   readings: PollutantReadings
 ): CpcbAssessment {
-  const coMgM3 = Number((Math.max(0, readings.coUgM3) / 1000).toFixed(2));
+  const safeCoUg = Number.isFinite(readings.coUgM3) ? Math.max(0, readings.coUgM3) : 0;
+  const coMgM3 = Number((safeCoUg / UG_PER_MG).toFixed(2));
 
-  const subIndices: SubIndexBreakdown[] = [
-    {
-      pollutant: "PM2.5",
-      concentration: Math.round(readings.pm25 * 10) / 10,
-      unit: "µg/m³",
-      subIndex: computeSubIndex("PM2.5", readings.pm25),
-    },
-    {
-      pollutant: "PM10",
-      concentration: Math.round(readings.pm10 * 10) / 10,
-      unit: "µg/m³",
-      subIndex: computeSubIndex("PM10", readings.pm10),
-    },
-    {
-      pollutant: "NO2",
-      concentration: Math.round(readings.no2 * 10) / 10,
-      unit: "µg/m³",
-      subIndex: computeSubIndex("NO2", readings.no2),
-    },
-    {
-      pollutant: "SO2",
-      concentration: Math.round(readings.so2 * 10) / 10,
-      unit: "µg/m³",
-      subIndex: computeSubIndex("SO2", readings.so2),
-    },
-    {
-      pollutant: "CO",
-      concentration: coMgM3,
-      unit: "mg/m³",
-      subIndex: computeSubIndex("CO", coMgM3),
-    },
-    {
-      pollutant: "O3",
-      concentration: Math.round(readings.o3 * 10) / 10,
-      unit: "µg/m³",
-      subIndex: computeSubIndex("O3", readings.o3),
-    },
+  const specs: Array<{
+    pollutant: PollutantKey;
+    value: number;
+    display: number;
+    unit: "µg/m³" | "mg/m³";
+  }> = [
+    { pollutant: "PM2.5", value: readings.pm25, display: round1(readings.pm25), unit: "µg/m³" },
+    { pollutant: "PM10", value: readings.pm10, display: round1(readings.pm10), unit: "µg/m³" },
+    { pollutant: "NO2", value: readings.no2, display: round1(readings.no2), unit: "µg/m³" },
+    { pollutant: "SO2", value: readings.so2, display: round1(readings.so2), unit: "µg/m³" },
+    { pollutant: "CO", value: coMgM3, display: coMgM3, unit: "mg/m³" },
+    { pollutant: "O3", value: readings.o3, display: round1(readings.o3), unit: "µg/m³" },
   ];
+
+  const subIndices: SubIndexBreakdown[] = specs.map((spec) => ({
+    pollutant: spec.pollutant,
+    concentration: Number.isFinite(spec.display) ? Math.max(0, spec.display) : 0,
+    unit: spec.unit,
+    subIndex: computeSubIndex(spec.pollutant, spec.value),
+  }));
 
   // Official CPCB rule: overall NAQI is the maximum across all monitored sub-indices
   const dominant = subIndices.reduce((best, curr) =>

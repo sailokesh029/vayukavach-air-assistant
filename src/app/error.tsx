@@ -12,7 +12,7 @@ export default function GlobalError({
   return (
     <main className="mx-auto flex min-h-[70dvh] max-w-2xl flex-col items-center justify-center px-6 py-12 text-center">
       <div className="vk-surface rounded-2xl p-6 sm:p-8 w-full">
-        <div className="mx-auto mb-4 flex h-11 w-11 items-center justify-center rounded-full bg-[var(--danger-surface)] text-[var(--danger-ink)]">
+        <div className="mx-auto mb-4 flex h-11 w-11 items-center justify-center rounded-full bg-[var(--danger-surface)] text-[var(--danger-text)]">
           <AlertTriangle className="h-5 w-5" aria-hidden="true" />
         </div>
         <h1 className="text-xl font-semibold text-[var(--text-primary)]">

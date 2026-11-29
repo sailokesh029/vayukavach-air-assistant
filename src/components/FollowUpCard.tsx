@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { MessageSquareText, Send } from "lucide-react";
+import type { GeminiAuditMetadata } from "@/lib/previewPlan";
 import type { PlanRequest } from "@/lib/schemas";
-import type { GeminiAuditMetadata } from "@/lib/gemini";
 
 interface FollowUpCardProps {
   formState: PlanRequest;
@@ -22,6 +22,10 @@ interface FollowUpResultState {
   audit: GeminiAuditMetadata;
 }
 
+/**
+ * Interactive Q&A assistant band backed by `POST /api/followup`, grounded in
+ * live city telemetry and the household's Zero-Equipment / GRAP rules.
+ */
 export function FollowUpCard({ formState, resolvedCity }: FollowUpCardProps) {
   const [question, setQuestion] = useState("");
   const [loading, setLoading] = useState(false);
@@ -134,7 +138,7 @@ export function FollowUpCard({ formState, resolvedCity }: FollowUpCardProps) {
           </form>
 
           {error && (
-            <p role="alert" className="mt-3 text-xs font-medium text-[var(--danger-ink)]">
+            <p role="alert" className="mt-3 text-xs font-medium text-[var(--danger-text)]">
               {error}
             </p>
           )}
@@ -154,7 +158,7 @@ export function FollowUpCard({ formState, resolvedCity }: FollowUpCardProps) {
               <p className="text-sm text-[var(--text-primary)] leading-relaxed">
                 {result.answer}
               </p>
-              <p className="rounded-xl bg-[var(--accent-surface)]/45 px-3.5 py-2.5 text-xs font-medium text-[var(--accent-primary)]">
+              <p className="rounded-xl bg-[var(--accent-surface)]/55 px-3.5 py-2.5 text-xs font-medium text-[var(--accent-ink)]">
                 Immediate step: {result.actionTip}
               </p>
             </div>

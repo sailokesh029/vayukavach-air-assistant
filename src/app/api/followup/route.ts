@@ -1,34 +1,27 @@
 import { NextResponse } from "next/server";
-import { FollowUpRequestSchema } from "@/lib/schemas";
-import { getCityTelemetry } from "@/lib/telemetry";
+import { parseJsonBody } from "@/lib/apiValidation";
+import { generateFollowUpAnswer } from "@/lib/gemini";
 import {
   computeImpactSummary,
   DEFAULT_ACTIVE_LEVERS,
 } from "@/lib/impactModel";
-import { generateFollowUpAnswer } from "@/lib/gemini";
+import { FollowUpRequestSchema } from "@/lib/schemas";
+import { getCityTelemetry } from "@/lib/telemetry";
 
 export const maxDuration = 30;
 
+/**
+ * Answers a contextual follow-up question grounded in current city CPCB
+ * telemetry and enforced Zero-Equipment / GRAP guardrails.
+ */
 export async function POST(request: Request) {
-  let rawBody: unknown;
-  try {
-    rawBody = await request.json();
-  } catch {
-    return NextResponse.json(
-      { error: "Malformed JSON request body." },
-      { status: 400 }
-    );
-  }
-
-  const parsed = FollowUpRequestSchema.safeParse(rawBody);
-  if (!parsed.success) {
-    return NextResponse.json(
-      {
-        error: "Invalid follow-up request parameters.",
-        fieldErrors: parsed.error.flatten().fieldErrors,
-      },
-      { status: 400 }
-    );
+  const parsed = await parseJsonBody(
+    request,
+    FollowUpRequestSchema,
+    "Invalid follow-up request parameters."
+  );
+  if (!parsed.ok) {
+    return parsed.response;
   }
 
   try {

@@ -185,10 +185,58 @@ describe("Phase 3: API Validation, Post-Generation Sanitizer & Deterministic Fal
     );
     expect(missingParamsRes.status).toBe(400);
 
+    const emptyParamsRes = await locateGet(
+      new Request("http://localhost/api/locate?lat=&lon=")
+    );
+    expect(emptyParamsRes.status).toBe(400);
+
     const outOfRangeRes = await locateGet(
       new Request("http://localhost/api/locate?lat=120&lon=77.2")
     );
     expect(outOfRangeRes.status).toBe(400);
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("Upstream down", { status: 503 }))
+    );
+    const upstreamErrRes = await locateGet(
+      new Request("http://localhost/api/locate?lat=28.45&lon=77.02")
+    );
+    expect(upstreamErrRes.status).toBe(502);
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify({ address: {} }), { status: 200 }))
+    );
+    const notFoundRes = await locateGet(
+      new Request("http://localhost/api/locate?lat=28.45&lon=77.02")
+    );
+    expect(notFoundRes.status).toBe(404);
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        new Response(
+          JSON.stringify({ address: { city: "X Municipal Corporation" } }),
+          { status: 200 }
+        )
+      )
+    );
+    const tooShortRes = await locateGet(
+      new Request("http://localhost/api/locate?lat=28.45&lon=77.02")
+    );
+    expect(tooShortRes.status).toBe(422);
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new Error("timeout");
+      })
+    );
+    const timeoutRes = await locateGet(
+      new Request("http://localhost/api/locate?lat=28.45&lon=77.02")
+    );
+    expect(timeoutRes.status).toBe(504);
 
     vi.stubGlobal(
       "fetch",
@@ -210,5 +258,39 @@ describe("Phase 3: API Validation, Post-Generation Sanitizer & Deterministic Fal
     expect(validRes.status).toBe(200);
     const validBody = await validRes.json();
     expect(validBody.city).toBe("Gurugram");
+  });
+
+  it("handles /api/telemetry validation and /api/followup offline responses cleanly", async () => {
+    const badTelRes = await telemetryPost(
+      new Request("http://localhost/api/telemetry", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{invalid",
+      })
+    );
+    expect(badTelRes.status).toBe(400);
+
+    delete process.env.GEMINI_API_KEY;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new Error("Offline unit test");
+      })
+    );
+
+    const okFollowUp = await followUpPost(
+      new Request("http://localhost/api/followup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...HOUSEHOLD_PRESETS[3].payload,
+          question: "Should my child wear N95 while walking to tuition?",
+        }),
+      })
+    );
+    expect(okFollowUp.status).toBe(200);
+    const followBody = await okFollowUp.json();
+    expect(followBody.answer).toContain("Mumbai");
+    expect(followBody.audit.mode).toBe("deterministic-fallback");
   });
 });

@@ -15,6 +15,7 @@
 | `--text-primary` | `#18181B` | Deep charcoal ink headings & metrics |
 | `--text-secondary` | `#52525B` | Labels, explanations, subtext |
 | `--accent-primary` | `#0F766E` | Protected / safe-window emerald-teal |
+| `--accent-ink` | `#0B5E57` | High-contrast teal ink on light pill surfaces |
 
 ### Official CPCB National AQI (NAQI) Severity Tokens
 | CPCB Band | NAQI Range | Badge / Accent Hex | Surface Tint |
@@ -29,13 +30,12 @@
 ## 3. Typography, Motion & Layout Invariants
 - **Font Variables:** Preserves `src/app/layout.tsx` (`--font-sans`, `--font-mono`) with `tabular-nums` on all CPCB NAQI, µg/m³, cigarette-equivalent, and CO₂e readouts.
 - **Motion & 3D Rules:**
-  - `MotionLayer.tsx` drives `--scroll-y`, `--tilt-x`, and `--tilt-y` via passive `requestAnimationFrame` DOM custom properties — zero React `setState` on scroll/pointer moves.
-  - Pointer 3D tilt clamped to `±6deg`, disabled on coarse touch pointers and `@media (prefers-reduced-motion: reduce)`.
+  - `ScrollProgressBar` and `SpotlightContainer` drive DOM transform/custom properties via passive `requestAnimationFrame` — zero React `setState` on scroll/pointer moves.
+  - Pointer orbit on `AtmosphericDome3D` is clamped smoothly to `±9deg`, disabled on `@media (prefers-reduced-motion: reduce)`.
   - Never use `transition: all`; animate only `transform` and `opacity`.
-  - Keep `preserve-3d` stage containers `overflow-visible` (place borders/radii on a separate backdrop layer behind the stage).
 - **Dashboard Architecture:**
-  1. **Header + `PresetBar`:** 4 locked presets (**Delhi-NCR**, **Hyderabad**, **Bengaluru**, **Mumbai**) + custom controls mapped 1:1 to `PlanRequestSchema` (`city`, `householdMembers`, `commuteMode`, `cookingFuel`, `usesIncenseOrCoils`, `hasPurifier`).
-  2. **`AtmosphericHero3D`:** 3-depth-plane GPU CSS 3D Thermal Inversion & 1.5m Breathing Zone visualizer.
+  1. **Header + `PresetBar`:** 4 locked presets (**Delhi-NCR**, **Hyderabad**, **Bengaluru**, **Mumbai**) + custom controls (`CustomHouseholdForm`) mapped 1:1 to `PlanRequestSchema` (`city`, `householdMembers`, `commuteMode`, `cookingFuel`, `usesIncenseOrCoils`, `hasPurifier`).
+  2. **`AtmosphericHero3D` + `AtmosphericDome3D`:** Radial CPCB dial paired with modular Canvas 3D isometric smog dome (`src/components/dome/`).
   3. **`TelemetryStrip`:** CPCB NAQI, Category, **GRAP Stage (I–IV) strictly for Delhi-NCR (`grap !== null`) or CPCB Health Advisory for all other cities**, Dominant Pollutant, Inversion risk, and Cleanest 2-Hour Window.
   4. **Analytics Row (12-col grid):** `HourlyChart` (7 cols, `useSyncExternalStore` SSR guard) + `WhatIfSimulator` (5 cols, direct pure imports from `impactModel.ts`).
   5. **Action Row:** `ActionChecklist` (tappable routine, family directives, room-by-room zero-equipment/purifier hacks; zero WhatsApp/Hinglish share) + `FollowUpCard` (2 quick chips + `/api/followup`).
@@ -46,4 +46,4 @@
 2. **Strict Zero-Equipment Constraint:** When `hasPurifier === false`, **ALL** mentions of HEPA, MERV, commercial air purifiers, or DIY box-fan purifiers are strictly forbidden across prompts, fallbacks, sanitizers, and UI levers.
 3. **No WhatsApp / Hinglish Share:** `ActionChecklist` stays focused on daily routine, family directives, and room-by-room hacks.
 4. **Caching & SSR Hygiene:** Open-Meteo fetches use `next: { revalidate: 900 }`; `HourlyChart.tsx` uses `useSyncExternalStore` for hydration-safe rendering.
-5. **Security & Guardrails:** Zero exposed API keys, strict Zod validation (`HTTP 400`), 8s Gemini timeout boundary, and React Error Boundary (`app/error.tsx`).
+5. **Security & Guardrails:** Zero exposed API keys, CSP + HSTS + `X-Frame-Options: DENY` headers, strict Zod validation (`HTTP 400`), 7.5s per-model Gemini timeout boundary, and React Error Boundary (`app/error.tsx`).

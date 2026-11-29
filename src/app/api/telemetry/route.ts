@@ -1,34 +1,27 @@
 import { NextResponse } from "next/server";
-import { PlanRequestSchema } from "@/lib/schemas";
-import { getCityTelemetry } from "@/lib/telemetry";
+import { parseJsonBody } from "@/lib/apiValidation";
 import {
   computeImpactSummary,
   DEFAULT_ACTIVE_LEVERS,
 } from "@/lib/impactModel";
-import { buildInstantPreviewPlan } from "@/lib/gemini";
+import { buildInstantPreviewPlan } from "@/lib/previewPlan";
+import { PlanRequestSchema } from "@/lib/schemas";
+import { getCityTelemetry } from "@/lib/telemetry";
 
 export const maxDuration = 15;
 
+/**
+ * Serves fast live Open-Meteo telemetry paired with deterministic preview rules
+ * for instant UI updates while full Gemini synthesis runs in parallel.
+ */
 export async function POST(request: Request) {
-  let rawBody: unknown;
-  try {
-    rawBody = await request.json();
-  } catch {
-    return NextResponse.json(
-      { error: "Malformed JSON request body." },
-      { status: 400 }
-    );
-  }
-
-  const parsed = PlanRequestSchema.safeParse(rawBody);
-  if (!parsed.success) {
-    return NextResponse.json(
-      {
-        error: "Invalid household or city parameters.",
-        fieldErrors: parsed.error.flatten().fieldErrors,
-      },
-      { status: 400 }
-    );
+  const parsed = await parseJsonBody(
+    request,
+    PlanRequestSchema,
+    "Invalid household or city parameters."
+  );
+  if (!parsed.ok) {
+    return parsed.response;
   }
 
   try {
@@ -45,12 +38,7 @@ export async function POST(request: Request) {
       impact
     );
 
-    return NextResponse.json({
-      telemetry,
-      impact,
-      plan,
-      audit,
-    });
+    return NextResponse.json({ telemetry, impact, plan, audit });
   } catch {
     return NextResponse.json(
       { error: "Unable to load live city telemetry right now." },

@@ -1,14 +1,17 @@
 "use client";
 
-import { useRef, useState, type CSSProperties } from "react";
+import { useRef, useState, type KeyboardEvent } from "react";
 import { CheckSquare, Home, Leaf, ShieldCheck, Users } from "lucide-react";
+import type { GeminiAuditMetadata } from "@/lib/previewPlan";
 import type { GeminiPlan } from "@/lib/schemas";
-import type { GeminiAuditMetadata } from "@/lib/gemini";
+import { useSlidingPillIndicator } from "@/hooks/useSlidingPillIndicator";
+import { AiSyncStepper, SpotlightContainer } from "./MotionPrimitives";
 import {
-  AiSyncStepper,
-  SpotlightContainer,
-  useSlidingPillIndicator,
-} from "./MotionPrimitives";
+  FamilyTabPanel,
+  RoomsTabPanel,
+  RoutineTabPanel,
+  type PlanTab,
+} from "./ActionPlanViews";
 
 interface ActionChecklistProps {
   plan: GeminiPlan;
@@ -17,27 +20,12 @@ interface ActionChecklistProps {
   isAiRefining?: boolean;
 }
 
-type PlanTab = "routine" | "family" | "rooms";
+const TAB_ORDER: readonly PlanTab[] = ["routine", "family", "rooms"];
 
-const TAG_STYLES: Record<
-  GeminiPlan["routineBlocks"][number]["tag"],
-  { label: string; bg: string; fg: string }
-> = {
-  avoid: { label: "Avoid Trap", bg: "#FEE2E2", fg: "#DC2626" },
-  shift: { label: "Safe Window", bg: "#CCFBF1", fg: "#0F766E" },
-  "indoor-hack": { label: "Indoor Protocol", bg: "#FEF9C3", fg: "#A16207" },
-  commute: { label: "Transit Guard", bg: "#FFEDD5", fg: "#C2410C" },
-};
-
-const RISK_STYLES: Record<
-  GeminiPlan["familyDirectives"][number]["riskLevel"],
-  { bg: string; fg: string; label: string }
-> = {
-  high: { bg: "#FEE2E2", fg: "#DC2626", label: "High Risk" },
-  moderate: { bg: "#FFEDD5", fg: "#C2410C", label: "Moderate Risk" },
-  guarded: { bg: "#ECFCCB", fg: "#4D7C0F", label: "Guarded" },
-};
-
+/**
+ * Interactive 4/8 split action-plan workspace with WAI-ARIA keyboard-accessible
+ * tabs (Daily Routine checklist, Family Risk Guide, and Room-by-Room Hacks).
+ */
 export function ActionChecklist({
   plan,
   hasPurifier,
@@ -57,8 +45,50 @@ export function ActionChecklist({
     );
   };
 
-  const total = plan.routineBlocks.length;
-  const doneCount = completedIndices.length;
+  const handleTabKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    const currentIdx = TAB_ORDER.indexOf(activeTab);
+    let nextIdx = currentIdx;
+
+    if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+      nextIdx = (currentIdx + 1) % TAB_ORDER.length;
+    } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+      nextIdx = (currentIdx - 1 + TAB_ORDER.length) % TAB_ORDER.length;
+    } else if (e.key === "Home") {
+      nextIdx = 0;
+    } else if (e.key === "End") {
+      nextIdx = TAB_ORDER.length - 1;
+    } else {
+      return;
+    }
+
+    e.preventDefault();
+    const nextTab = TAB_ORDER[nextIdx];
+    setActiveTab(nextTab);
+    tabTrackRef.current
+      ?.querySelector<HTMLButtonElement>(`[data-tab-key="${nextTab}"]`)
+      ?.focus();
+  };
+
+  const tabs = [
+    {
+      key: "routine" as const,
+      label: "Daily Routine",
+      badge: `${completedIndices.length}/${plan.routineBlocks.length}`,
+      icon: CheckSquare,
+    },
+    {
+      key: "family" as const,
+      label: "Family Risk Guide",
+      badge: plan.familyDirectives.length,
+      icon: Users,
+    },
+    {
+      key: "rooms" as const,
+      label: "Room-by-Room Hacks",
+      badge: plan.roomHacks.length,
+      icon: Home,
+    },
+  ];
 
   return (
     <section
@@ -89,7 +119,7 @@ export function ActionChecklist({
         )}
       </div>
 
-      {/* Asymmetric 4/8 Editorial Split Workspace with Sliding Pill Nav */}
+      {/* Asymmetric 4/8 Editorial Split Workspace */}
       <div className="grid grid-cols-1 gap-7 lg:grid-cols-12 lg:items-start">
         <div className="lg:col-span-4 space-y-5 min-w-0">
           <div className="border-l-2 border-[var(--accent-primary)] pl-4 space-y-2">
@@ -105,6 +135,7 @@ export function ActionChecklist({
             ref={tabTrackRef}
             role="tablist"
             aria-label="Action plan views"
+            onKeyDown={handleTabKeyDown}
             className="relative flex flex-wrap lg:flex-col gap-1 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1.5"
           >
             <span
@@ -113,74 +144,34 @@ export function ActionChecklist({
               className="vk-sliding-pill pointer-events-none absolute top-0 left-0 z-0 rounded-xl bg-[var(--text-primary)] opacity-0"
             />
 
-            <button
-              type="button"
-              id="vk-tab-routine"
-              role="tab"
-              data-tab-key="routine"
-              aria-selected={activeTab === "routine"}
-              aria-controls="vk-tabpanel-routine"
-              onClick={() => setActiveTab("routine")}
-              className={`vk-btn vk-focusable relative z-10 inline-flex items-center justify-between gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold whitespace-nowrap ${
-                activeTab === "routine"
-                  ? "text-[var(--bg-surface)]"
-                  : "text-[var(--text-primary)] hover:opacity-80"
-              }`}
-            >
-              <span className="inline-flex items-center gap-2">
-                <CheckSquare className="h-3.5 w-3.5" aria-hidden="true" />
-                Daily Routine
-              </span>
-              <span className="font-mono tabular-nums">
-                {doneCount}/{total}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              id="vk-tab-family"
-              role="tab"
-              data-tab-key="family"
-              aria-selected={activeTab === "family"}
-              aria-controls="vk-tabpanel-family"
-              onClick={() => setActiveTab("family")}
-              className={`vk-btn vk-focusable relative z-10 inline-flex items-center justify-between gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold whitespace-nowrap ${
-                activeTab === "family"
-                  ? "text-[var(--bg-surface)]"
-                  : "text-[var(--text-primary)] hover:opacity-80"
-              }`}
-            >
-              <span className="inline-flex items-center gap-2">
-                <Users className="h-3.5 w-3.5" aria-hidden="true" />
-                Family Risk Guide
-              </span>
-              <span className="font-mono tabular-nums">
-                {plan.familyDirectives.length}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              id="vk-tab-rooms"
-              role="tab"
-              data-tab-key="rooms"
-              aria-selected={activeTab === "rooms"}
-              aria-controls="vk-tabpanel-rooms"
-              onClick={() => setActiveTab("rooms")}
-              className={`vk-btn vk-focusable relative z-10 inline-flex items-center justify-between gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold whitespace-nowrap ${
-                activeTab === "rooms"
-                  ? "text-[var(--bg-surface)]"
-                  : "text-[var(--text-primary)] hover:opacity-80"
-              }`}
-            >
-              <span className="inline-flex items-center gap-2">
-                <Home className="h-3.5 w-3.5" aria-hidden="true" />
-                Room-by-Room Hacks
-              </span>
-              <span className="font-mono tabular-nums">
-                {plan.roomHacks.length}
-              </span>
-            </button>
+            {tabs.map((tab) => {
+              const Icon = tab.icon;
+              const selected = activeTab === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  id={`vk-tab-${tab.key}`}
+                  role="tab"
+                  tabIndex={selected ? 0 : -1}
+                  data-tab-key={tab.key}
+                  aria-selected={selected}
+                  aria-controls={`vk-tabpanel-${tab.key}`}
+                  onClick={() => setActiveTab(tab.key)}
+                  className={`vk-btn vk-focusable relative z-10 inline-flex items-center justify-between gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold whitespace-nowrap ${
+                    selected
+                      ? "text-[var(--bg-surface)]"
+                      : "text-[var(--text-primary)] hover:opacity-80"
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                    {tab.label}
+                  </span>
+                  <span className="font-mono tabular-nums">{tab.badge}</span>
+                </button>
+              );
+            })}
           </div>
 
           <div className="vk-surface rounded-2xl p-4 space-y-1.5">
@@ -199,150 +190,23 @@ export function ActionChecklist({
           </div>
         </div>
 
-        {/* Right 8 Columns: Cascading Staggered Views (`Animated List` pattern) */}
         <SpotlightContainer
           className={`lg:col-span-8 min-w-0 rounded-2xl vk-panel-settle ${
             isAiRefining ? "opacity-85" : "opacity-100"
           }`}
         >
           {activeTab === "routine" && (
-            <div
-              id="vk-tabpanel-routine"
-              role="tabpanel"
-              aria-labelledby="vk-tab-routine"
-              className="vk-surface rounded-2xl overflow-hidden vk-stagger-in"
-            >
-              <div
-                role="progressbar"
-                aria-label="Daily checklist completion"
-                aria-valuenow={doneCount}
-                aria-valuemin={0}
-                aria-valuemax={total}
-                className="h-1 w-full bg-[var(--bg-muted)] overflow-hidden"
-              >
-                <div
-                  className="h-full bg-[var(--accent-primary)] transition-transform duration-200 origin-left"
-                  style={{
-                    transform: `scaleX(${total > 0 ? doneCount / total : 0})`,
-                  }}
-                />
-              </div>
-
-              <div className="divide-y divide-[var(--border-subtle)]">
-                {plan.routineBlocks.map((block, idx) => {
-                  const checked = completedIndices.includes(idx);
-                  const tagStyle = TAG_STYLES[block.tag];
-                  return (
-                    <label
-                      key={`${block.timeWindow}-${idx}`}
-                      style={{ "--stagger-idx": idx } as CSSProperties}
-                      className={`vk-stagger-item vk-btn flex items-start gap-4 p-4 sm:p-5 cursor-pointer transition-colors ${
-                        checked
-                          ? "bg-[var(--accent-surface)]/20 opacity-75"
-                          : "hover:bg-[var(--bg-canvas)]/70"
-                      }`}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() => toggleItem(idx)}
-                        className="vk-focusable mt-1 h-4 w-4 shrink-0 rounded accent-[var(--accent-primary)]"
-                      />
-                      <div className="min-w-0 flex-1 grid grid-cols-1 sm:grid-cols-12 gap-2 sm:gap-4 items-start">
-                        <div className="sm:col-span-4 space-y-1">
-                          <span className="block font-mono text-xs font-semibold text-[var(--text-primary)] tabular-nums">
-                            {block.timeWindow}
-                          </span>
-                          <span
-                            className="inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
-                            style={{
-                              backgroundColor: tagStyle.bg,
-                              color: tagStyle.fg,
-                            }}
-                          >
-                            {tagStyle.label}
-                          </span>
-                        </div>
-                        <div className="sm:col-span-8">
-                          <p
-                            className={`text-sm font-semibold text-[var(--text-primary)] ${
-                              checked ? "line-through" : ""
-                            }`}
-                          >
-                            {block.title}
-                          </p>
-                          <p className="mt-1 text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
-                            {block.action}
-                          </p>
-                        </div>
-                      </div>
-                    </label>
-                  );
-                })}
-              </div>
-            </div>
+            <RoutineTabPanel
+              routineBlocks={plan.routineBlocks}
+              completedIndices={completedIndices}
+              onToggleItem={toggleItem}
+            />
           )}
-
           {activeTab === "family" && (
-            <div
-              id="vk-tabpanel-family"
-              role="tabpanel"
-              aria-labelledby="vk-tab-family"
-              className="vk-surface rounded-2xl divide-y divide-[var(--border-subtle)] overflow-hidden vk-stagger-in"
-            >
-              {plan.familyDirectives.map((item, idx) => {
-                const risk = RISK_STYLES[item.riskLevel];
-                return (
-                  <div
-                    key={`${item.member}-${idx}`}
-                    style={{ "--stagger-idx": idx } as CSSProperties}
-                    className="vk-stagger-item p-5 sm:p-6 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3"
-                  >
-                    <div className="sm:w-56 shrink-0 space-y-1.5">
-                      <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-                        {item.member}
-                      </h3>
-                      <span
-                        className="inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
-                        style={{ backgroundColor: risk.bg, color: risk.fg }}
-                      >
-                        {risk.label}
-                      </span>
-                    </div>
-                    <p className="flex-1 text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
-                      {item.directive}
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
+            <FamilyTabPanel directives={plan.familyDirectives} />
           )}
-
           {activeTab === "rooms" && (
-            <div
-              id="vk-tabpanel-rooms"
-              role="tabpanel"
-              aria-labelledby="vk-tab-rooms"
-              className="vk-surface rounded-2xl grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:gap-px bg-[var(--border-subtle)] overflow-hidden vk-stagger-in"
-            >
-              {plan.roomHacks.map((hack, idx) => (
-                <div
-                  key={`${hack.room}-${idx}`}
-                  style={{ "--stagger-idx": idx } as CSSProperties}
-                  className="vk-stagger-item bg-[var(--bg-surface)] p-5 sm:p-6"
-                >
-                  <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-                    {hack.room}
-                  </h3>
-                  <p className="mt-2 text-xs sm:text-sm text-[var(--text-primary)] leading-relaxed">
-                    {hack.protocol}
-                  </p>
-                  <p className="mt-2.5 text-xs text-[var(--text-secondary)] leading-relaxed">
-                    Why: {hack.whyItWorks}
-                  </p>
-                </div>
-              ))}
-            </div>
+            <RoomsTabPanel roomHacks={plan.roomHacks} />
           )}
         </SpotlightContainer>
       </div>

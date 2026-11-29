@@ -1,0 +1,88 @@
+import { describe, expect, it } from "vitest";
+import {
+  getCookingTargetMix,
+  getAnchorForMode,
+  hexToRgb,
+  projectIsoPoint,
+  rgba,
+  createOutsideParticles,
+  createInsideParticles,
+  createInitialAnimState,
+  stepAnimState,
+} from "@/components/dome/domeMath";
+import { DEFAULT_ACTIVE_LEVERS } from "@/lib/impactModel";
+import { computeActiveZoneExposure } from "@/lib/zoneExposure";
+import { HOUSEHOLD_PRESETS } from "@/lib/schemas";
+import { buildCalibratedFallbackTelemetry } from "@/lib/telemetry";
+
+describe("3D Atmospheric Dome Pure Math & Animation Helpers", () => {
+  it("parses 3-digit and 6-digit hex codes safely into clamped RGBA strings", () => {
+    expect(hexToRgb("#0F766E")).toEqual([15, 118, 110]);
+    expect(hexToRgb("#F80")).toEqual([255, 136, 0]);
+    expect(rgba([15, 118, 110], 1.5)).toBe("rgba(15,118,110,1)");
+    expect(rgba([15, 118, 110], -0.2)).toBe("rgba(15,118,110,0)");
+  });
+
+  it("resolves distinct anchor coordinates, cooking plume mixes, and isometric projections", () => {
+    const wfhPos = getAnchorForMode("wfh", 2, true);
+    const metroPos = getAnchorForMode("metro_ac_bus", 2, true);
+    expect(wfhPos[1]).toBeGreaterThan(metroPos[1]); // Balcony sits higher than viaduct
+
+    expect(getCookingTargetMix("electric_induction", false)).toBeLessThan(
+      getCookingTargetMix("lpg_with_exhaust", false)
+    );
+    expect(getCookingTargetMix("lpg_with_exhaust", false)).toBeLessThan(
+      getCookingTargetMix("lpg_no_exhaust", false)
+    );
+
+    const pt = projectIsoPoint(
+      0,
+      0,
+      0,
+      { cosY: 1, sinY: 0, cosP: 1, sinP: 0 },
+      500,
+      300,
+      20
+    );
+    expect(pt).toEqual([500, 300, 0]);
+  });
+
+  it("initializes and steps particle sets and smoothed animation targets cleanly", () => {
+    const telemetry = buildCalibratedFallbackTelemetry("Delhi", "unit-test");
+    const request = HOUSEHOLD_PRESETS[0].payload;
+    const zone = computeActiveZoneExposure(
+      telemetry,
+      request,
+      DEFAULT_ACTIVE_LEVERS
+    );
+    const props = {
+      city: "Delhi",
+      naqi: telemetry.cpcb.naqi,
+      pm25: telemetry.current.pm25,
+      windSpeedKmh: telemetry.inversion.windSpeedKmh,
+      inversionRisk: telemetry.inversion.riskLevel,
+      protectedDoseUg: 500,
+      baselineDoseUg: 1200,
+      colorHex: telemetry.cpcb.colorHex,
+      request,
+      activeLevers: DEFAULT_ACTIVE_LEVERS,
+      zone,
+      inspectedHour: null,
+    };
+
+    expect(createOutsideParticles(10)).toHaveLength(10);
+    expect(createInsideParticles(8)).toHaveLength(8);
+
+    const anim = createInitialAnimState(props, false);
+    const updatedProps = {
+      ...props,
+      request: { ...request, hasPurifier: true, usesIncenseOrCoils: false },
+    };
+    stepAnimState(anim, updatedProps, { x: 0.5, y: -0.25, active: true }, 0.1, 1.0, false);
+
+    expect(anim.purifierMix).toBeGreaterThan(0);
+    expect(anim.agarbattiMix).toBeLessThan(1);
+    expect(anim.yaw).toBeGreaterThan(0);
+    expect(anim.idleWeight).toBeLessThan(1);
+  });
+});
