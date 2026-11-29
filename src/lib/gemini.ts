@@ -80,8 +80,9 @@ async function runWithTimeout<T>(
   }
 }
 
-async function generateStructuredJsonWithFallback<T>(
+async function generateWithCandidateModel<T>(
   ai: GoogleGenAI,
+  model: string,
   params: {
     contents: string;
     systemInstruction: string;
@@ -90,42 +91,58 @@ async function generateStructuredJsonWithFallback<T>(
   },
   validate: (raw: unknown) => T
 ): Promise<{ data: T; model: string }> {
-  let lastError: unknown;
+  const response = await runWithTimeout(
+    ai.models.generateContent({
+      model,
+      contents: params.contents,
+      config: {
+        systemInstruction: params.systemInstruction,
+        responseMimeType: "application/json",
+        responseSchema: params.responseSchema,
+        temperature: params.temperature,
+        maxOutputTokens: GEMINI_MAX_OUTPUT_TOKENS,
+        abortSignal: AbortSignal.timeout(GEMINI_ATTEMPT_TIMEOUT_MS),
+      },
+    }),
+    GEMINI_ATTEMPT_TIMEOUT_MS
+  );
 
-  for (const model of GEMINI_MODEL_CANDIDATES) {
-    try {
-      const response = await runWithTimeout(
-        ai.models.generateContent({
-          model,
-          contents: params.contents,
-          config: {
-            systemInstruction: params.systemInstruction,
-            responseMimeType: "application/json",
-            responseSchema: params.responseSchema,
-            temperature: params.temperature,
-            maxOutputTokens: GEMINI_MAX_OUTPUT_TOKENS,
-            abortSignal: AbortSignal.timeout(GEMINI_ATTEMPT_TIMEOUT_MS),
-          },
-        }),
-        GEMINI_ATTEMPT_TIMEOUT_MS
-      );
-
-      const rawText = response.text;
-      if (!rawText) {
-        throw new Error(`Empty response body from ${model}`);
-      }
-
-      const parsedJson: unknown = JSON.parse(rawText);
-      const data = validate(parsedJson);
-      return { data, model };
-    } catch (err) {
-      lastError = err;
-    }
+  const rawText = response.text;
+  if (!rawText) {
+    throw new Error(`Empty response body from ${model}`);
   }
 
-  throw lastError instanceof Error
-    ? lastError
-    : new Error("All Gemini Flash candidates unavailable");
+  const parsedJson: unknown = JSON.parse(rawText);
+  return { data: validate(parsedJson), model };
+}
+
+async function generateStructuredJsonWithFallback<T>(
+  ai: GoogleGenAI,
+  params: {
+    contents: string;
+    systemInstruction: string;
+    responseSchema: Schema;
+    temperature: number;
+  },
+  validate: (raw: unknown) => T,
+  candidateIdx = 0
+): Promise<{ data: T; model: string }> {
+  const model = GEMINI_MODEL_CANDIDATES[candidateIdx];
+  try {
+    return await generateWithCandidateModel(ai, model, params, validate);
+  } catch (err) {
+    if (candidateIdx + 1 < GEMINI_MODEL_CANDIDATES.length) {
+      return generateStructuredJsonWithFallback(
+        ai,
+        params,
+        validate,
+        candidateIdx + 1
+      );
+    }
+    throw err instanceof Error
+      ? err
+      : new Error("All Gemini Flash candidates unavailable");
+  }
 }
 
 function createAuditMetadata(

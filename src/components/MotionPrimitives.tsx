@@ -59,6 +59,12 @@ export function AnimatedNumber({
   return <>{decimals > 0 ? rounded.toFixed(decimals) : Math.round(rounded)}</>;
 }
 
+function handleSpotlightPointerMove(e: React.PointerEvent<HTMLDivElement>) {
+  const rect = e.currentTarget.getBoundingClientRect();
+  e.currentTarget.style.setProperty("--spot-x", `${e.clientX - rect.left}px`);
+  e.currentTarget.style.setProperty("--spot-y", `${e.clientY - rect.top}px`);
+}
+
 /**
  * Tracks cursor position via CSS custom properties (`--spot-x`, `--spot-y`)
  * without triggering React re-renders on pointer move.
@@ -70,14 +76,11 @@ export function SpotlightContainer({
   children: ReactNode;
   className?: string;
 }) {
-  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    e.currentTarget.style.setProperty("--spot-x", `${e.clientX - rect.left}px`);
-    e.currentTarget.style.setProperty("--spot-y", `${e.clientY - rect.top}px`);
-  };
-
   return (
-    <div onPointerMove={handlePointerMove} className={`vk-spotlight ${className}`}>
+    <div
+      onPointerMove={handleSpotlightPointerMove}
+      className={`vk-spotlight ${className}`}
+    >
       {children}
     </div>
   );

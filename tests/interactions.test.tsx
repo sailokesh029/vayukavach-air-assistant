@@ -24,13 +24,19 @@ vi.mock("recharts", async (importOriginal) => {
 });
 import axe from "axe-core";
 import { ActionChecklist } from "@/components/ActionChecklist";
+import { AtmosphericHero3D } from "@/components/AtmosphericHero3D";
 import { AuditDrawer } from "@/components/AuditDrawer";
 import { DoseCompareSlider } from "@/components/DoseCompareSlider";
 import { FollowUpCard } from "@/components/FollowUpCard";
+import { HourlyChartPlot } from "@/components/HourlyChartPlot";
 import { PresetBar } from "@/components/PresetBar";
 import { VayuKavachDashboard } from "@/components/VayuKavachDashboard";
 import { getCpcbCategoryMeta } from "@/lib/cpcb";
-import { computeImpactSummary, DEFAULT_ACTIVE_LEVERS } from "@/lib/impactModel";
+import {
+  computeHourlyDoseComparison,
+  computeImpactSummary,
+  DEFAULT_ACTIVE_LEVERS,
+} from "@/lib/impactModel";
 import { buildInstantPreviewPlan } from "@/lib/previewPlan";
 import { HOUSEHOLD_PRESETS } from "@/lib/schemas";
 import { buildCalibratedFallbackTelemetry } from "@/lib/telemetry";
@@ -336,5 +342,35 @@ describe("Interactive React DOM & Keyboard Workflows", () => {
       expect(contrast(meta.textColorHex, meta.surfaceTintHex)).toBeGreaterThanOrEqual(4.5);
       expect(contrast(meta.textColorHex, "#F7F5F0")).toBeGreaterThanOrEqual(4.5);
     }
+
+    cleanup();
+    const hourly = computeHourlyDoseComparison(
+      telemetry,
+      request,
+      DEFAULT_ACTIVE_LEVERS
+    );
+    render(
+      <>
+        <AtmosphericHero3D
+          telemetry={telemetry}
+          impact={impact}
+          request={request}
+          activeLevers={DEFAULT_ACTIVE_LEVERS}
+          selectedHourOfDay={7}
+        />
+        <HourlyChartPlot
+          data={hourly}
+          safeStartLabel={telemetry.safeWindow.startLabel}
+          safeEndLabel={telemetry.safeWindow.endLabel}
+          hoveredHourLabel={hourly[7]?.hourLabel}
+          onHoverHour={vi.fn()}
+        />
+      </>
+    );
+    await waitFor(() => {
+      expect(
+        screen.getByText(new RegExp(`${telemetry.hourly[7].hourLabel} Scrubber`, "i"))
+      ).toBeTruthy();
+    });
   });
 });

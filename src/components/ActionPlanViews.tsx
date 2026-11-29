@@ -36,6 +36,7 @@ export function RoutineTabPanel({
 }) {
   const total = routineBlocks.length;
   const doneCount = completedIndices.length;
+  const completedSet = new Set(completedIndices);
 
   return (
     <div
@@ -62,11 +63,11 @@ export function RoutineTabPanel({
 
       <div className="divide-y divide-[var(--border-subtle)]">
         {routineBlocks.map((block, idx) => {
-          const checked = completedIndices.includes(idx);
+          const checked = completedSet.has(idx);
           const tagStyle = TAG_STYLES[block.tag];
           return (
             <label
-              key={`${block.timeWindow}-${idx}`}
+              key={`${block.timeWindow}-${block.title}`}
               style={{ "--stagger-idx": idx } as CSSProperties}
               className={`vk-stagger-item vk-btn flex items-start gap-4 p-4 sm:p-5 cursor-pointer transition-colors ${
                 checked
@@ -132,7 +133,7 @@ export function FamilyTabPanel({
         const risk = RISK_STYLES[item.riskLevel];
         return (
           <div
-            key={`${item.member}-${idx}`}
+            key={`${item.member}-${item.riskLevel}`}
             style={{ "--stagger-idx": idx } as CSSProperties}
             className="vk-stagger-item p-5 sm:p-6 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3"
           >
@@ -171,7 +172,7 @@ export function RoomsTabPanel({
     >
       {roomHacks.map((hack, idx) => (
         <div
-          key={`${hack.room}-${idx}`}
+          key={hack.room}
           style={{ "--stagger-idx": idx } as CSSProperties}
           className="vk-stagger-item bg-[var(--bg-surface)] p-5 sm:p-6"
         >

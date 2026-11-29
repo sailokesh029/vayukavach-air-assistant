@@ -36,7 +36,7 @@ export const PlanRequestSchema = z.object({
     .min(2, "City name must be at least 2 characters.")
     .max(80, "City name must be 80 characters or fewer.")
     .regex(
-      /^[a-zA-Z0-9\s,.\-]+$/,
+      /^[a-zA-Z0-9\s,.-]+$/,
       "City name contains unsupported characters."
     ),
   hasPurifier: z.boolean(),
@@ -48,10 +48,22 @@ export const PlanRequestSchema = z.object({
 
 export type PlanRequest = z.infer<typeof PlanRequestSchema>;
 
+function stripControlCharacters(val: string): string {
+  return val
+    .split("")
+    .map((ch) => {
+      const code = ch.charCodeAt(0);
+      return code < 32 || code === 127 ? " " : ch;
+    })
+    .join("")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 export const FollowUpRequestSchema = PlanRequestSchema.extend({
   question: z
     .string()
-    .transform((val) => val.replace(/[\u0000-\u001F\u007F]+/g, " ").trim())
+    .transform(stripControlCharacters)
     .pipe(
       z
         .string()
