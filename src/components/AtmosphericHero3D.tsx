@@ -1,6 +1,6 @@
 "use client";
 
-import { ShieldAlert, ShieldCheck, Sparkles } from "lucide-react";
+import { ShieldAlert, ShieldCheck } from "lucide-react";
 import type { PlanRequest } from "@/lib/schemas";
 import type { CityTelemetry } from "@/lib/telemetry";
 import { computeSubIndex, getCpcbCategoryMeta } from "@/lib/cpcb";
@@ -20,7 +20,6 @@ interface AtmosphericHero3DProps {
   impact: ImpactSummary;
   request: PlanRequest;
   activeLevers: ActiveLevers;
-  isAiRefining?: boolean;
   selectedHourOfDay?: number | null;
 }
 
@@ -29,7 +28,6 @@ export function AtmosphericHero3D({
   impact,
   request,
   activeLevers,
-  isAiRefining = false,
   selectedHourOfDay = null,
 }: AtmosphericHero3DProps) {
   const { cpcb, inversion, safeWindow, current } = telemetry;
@@ -102,13 +100,6 @@ export function AtmosphericHero3D({
                 ) : (
                   <span className="inline-flex items-center rounded-full bg-[var(--bg-muted)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)]">
                     CPCB Health Advisory
-                  </span>
-                )}
-
-                {isAiRefining && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-surface)] px-2.5 py-1 text-xs font-medium text-[var(--accent-primary)]">
-                    <Sparkles className="h-3 w-3 animate-pulse" aria-hidden="true" />
-                    Syncing AI
                   </span>
                 )}
               </div>

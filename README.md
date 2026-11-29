@@ -20,22 +20,25 @@ Generic air quality apps fail Indian households during winter smog episodes beca
 ## 2. System Architecture & Prompt Engineering Strategy
 
 ```text
-PresetBar (4 Presets + Custom Household Form)
-   │  POST /api/plan (Zod PlanRequestSchema -> HTTP 400 on invalid payload)
+PresetBar (4 Presets · Near Me GPS · 0ms Commute/Equipment Toggles · Custom Household Form)
+   │  GET  /api/locate     (Nominatim reverse geocode -> city normalization)
+   │  POST /api/telemetry  (Fast deterministic telemetry + instant preview <350ms)
+   │  POST /api/plan       (Zod PlanRequestSchema -> HTTP 400 on invalid payload)
+   │  POST /api/followup   (Grounded Q&A using live city CPCB telemetry)
    ▼
-src/app/api/plan/route.ts (maxDuration = 30s)
+src/app/api/* (Node/Next.js App Router)
    ├──► Layer 3A: src/lib/telemetry.ts + src/lib/cpcb.ts
    │       Open-Meteo Geocoding + Parallel AQ & Weather (revalidate: 900, 5s timeout)
    │       -> CPCB NAQI + Delhi-NCR GRAP + Inversion Index + 2h Safe Window
    │       -> Calibrated Indian City Fallback if API unavailable
    ├──► Layer 3B: src/lib/impactModel.ts (Pure client/server parity)
    │       4-Microenvironment Inhaled Dose (µg/day) + Berkeley Earth Cig Eq + Weekly CO2e
-   └──► Layer 4: src/lib/gemini.ts (@google/genai · gemini-3.5-flash-lite -> gemini-3.1-flash-lite)
-           Strict OpenAPI responseSchema JSON + 6s Timeout + Post-Generation Sanitizer
-           -> Instant /api/telemetry preview (<350ms) + non-blocking Gemini AI enrichment
+   └──► Layer 4: src/lib/gemini.ts (@google/genai · gemini-3.1-flash-lite -> gemini-3.5-flash-lite)
+           Strict OpenAPI responseSchema JSON + 7.5s Timeout + Post-Generation Sanitizer
+           -> Instant /api/telemetry preview + background live Gemini advisory enrichment
    │
    ▼
-Interactive UI (AtmosphericHero3D · TelemetryStrip · HourlyChart · WhatIfSimulator · ActionChecklist · FollowUpCard · AuditDrawer)
+Interactive UI (AtmosphericHero3D · AtmosphericDome3D · PresetBar · TelemetryStrip · DoseCompareSlider · HourlyChart · WhatIfSimulator · ActionChecklist · FollowUpCard · AuditDrawer)
 ```
 
 ### GenAI Guardrails

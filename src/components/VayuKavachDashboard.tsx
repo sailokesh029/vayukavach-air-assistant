@@ -458,7 +458,7 @@ export function VayuKavachDashboard({
                   onClick={() => handleSubmitPlan(submittedRequest)}
                   className="vk-btn vk-focusable rounded-lg border border-[var(--danger-border)] bg-[var(--bg-surface)] px-3 py-1 text-xs font-semibold text-[var(--danger-text)]"
                 >
-                  Retry Live AI
+                  Retry Live Update
                 </button>
               </div>
             </div>
@@ -470,7 +470,6 @@ export function VayuKavachDashboard({
             impact={liveImpact}
             request={submittedRequest}
             activeLevers={activeLevers}
-            isAiRefining={isAiRefining}
             selectedHourOfDay={selectedHourOfDay}
           />
 

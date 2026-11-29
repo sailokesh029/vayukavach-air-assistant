@@ -16,8 +16,23 @@ interface NominatimReverseResponse {
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
-  const lat = Number(searchParams.get("lat"));
-  const lon = Number(searchParams.get("lon"));
+  const rawLat = searchParams.get("lat");
+  const rawLon = searchParams.get("lon");
+
+  if (
+    rawLat === null ||
+    rawLon === null ||
+    rawLat.trim() === "" ||
+    rawLon.trim() === ""
+  ) {
+    return NextResponse.json(
+      { error: "Valid latitude and longitude coordinates are required." },
+      { status: 400 }
+    );
+  }
+
+  const lat = Number(rawLat);
+  const lon = Number(rawLon);
 
   if (
     !Number.isFinite(lat) ||

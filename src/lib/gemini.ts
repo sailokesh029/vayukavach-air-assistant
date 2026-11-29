@@ -33,10 +33,10 @@ export {
 
 const GEMINI_MODEL_CANDIDATES = [
   DEFAULT_PREVIEW_MODEL,
-  "gemini-3.1-flash-lite",
+  "gemini-3.5-flash-lite",
 ] as const;
 const GEMINI_MODEL = GEMINI_MODEL_CANDIDATES[0];
-const GEMINI_ATTEMPT_TIMEOUT_MS = 6000;
+const GEMINI_ATTEMPT_TIMEOUT_MS = 7500;
 
 const PLAN_RESPONSE_SCHEMA: Schema = {
   type: Type.OBJECT,

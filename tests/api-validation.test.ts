@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { POST as planPost } from "@/app/api/plan/route";
 import { POST as telemetryPost } from "@/app/api/telemetry/route";
 import { POST as followUpPost } from "@/app/api/followup/route";
+import { GET as locateGet } from "@/app/api/locate/route";
 import {
   buildDeterministicFallbackPlan,
   generateAirQualityPlan,
@@ -176,5 +177,38 @@ describe("Phase 3: API Validation, Post-Generation Sanitizer & Deterministic Fal
     const telJson = await telRes.json();
     expect(telJson.audit.mode).toBe("deterministic-preview");
     expect(telJson.telemetry.cpcb.grap).toBeNull();
+  });
+
+  it("validates and normalizes reverse-geocoded coordinates on GET /api/locate", async () => {
+    const missingParamsRes = await locateGet(
+      new Request("http://localhost/api/locate")
+    );
+    expect(missingParamsRes.status).toBe(400);
+
+    const outOfRangeRes = await locateGet(
+      new Request("http://localhost/api/locate?lat=120&lon=77.2")
+    );
+    expect(outOfRangeRes.status).toBe(400);
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        new Response(
+          JSON.stringify({
+            address: {
+              city: "Gurugram Municipal Corporation",
+            },
+          }),
+          { status: 200 }
+        )
+      )
+    );
+
+    const validRes = await locateGet(
+      new Request("http://localhost/api/locate?lat=28.4595&lon=77.0266")
+    );
+    expect(validRes.status).toBe(200);
+    const validBody = await validRes.json();
+    expect(validBody.city).toBe("Gurugram");
   });
 });

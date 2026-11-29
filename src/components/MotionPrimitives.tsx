@@ -423,7 +423,13 @@ export function DoseCompareSlider({
             Both bars share the same scale. Drag follow-through to see how partial habits raise or cut inhaled PM2.5.
           </p>
         </div>
-        <span className="rounded-full bg-[var(--accent-surface)] px-3 py-1 text-xs font-semibold text-[var(--accent-primary)] tabular-nums">
+        <span
+          className={`rounded-full px-3 py-1 text-xs font-semibold tabular-nums ${
+            activeReductionPct > 0
+              ? "bg-[var(--accent-surface)] text-[var(--accent-primary)]"
+              : "bg-[var(--bg-muted)] text-[var(--text-secondary)]"
+          }`}
+        >
           <span className="font-mono">-{activeReductionPct}%</span> daily lung dose (
           <span className="font-mono">{activeAvoidedUg}</span> µg avoided)
         </span>
@@ -585,16 +591,20 @@ export function DoseCompareSlider({
               key={z.name}
               type="button"
               aria-pressed={isSelected}
+              data-highlighted={isHighlighted}
+              title={
+                z.baselineUg === 0
+                  ? `${z.name}: inactive (WFH)`
+                  : z.savedUg > 0
+                    ? `${z.name}: -${z.savedUg} µg avoided`
+                    : `${z.name}: ${z.currentUg} µg`
+              }
+              className="vk-focusable text-left rounded-lg px-2.5 py-2 transition-colors hover:bg-[var(--bg-muted)]/45 data-[highlighted=true]:bg-[var(--bg-muted)]/75"
               onMouseEnter={() => setHoveredZone(z.name)}
               onMouseLeave={() => setHoveredZone(null)}
               onFocus={() => setHoveredZone(z.name)}
               onBlur={() => setHoveredZone(null)}
               onClick={() => setLockedZone((prev) => (prev === z.name ? null : z.name))}
-              className={`vk-focusable text-left rounded-lg px-2.5 py-2 transition-colors ${
-                isHighlighted
-                  ? "bg-[var(--bg-muted)]/75"
-                  : "hover:bg-[var(--bg-muted)]/45"
-              }`}
             >
               <div className="flex items-center justify-between gap-1.5">
                 <span className="flex items-center gap-1.5 min-w-0">
@@ -615,17 +625,20 @@ export function DoseCompareSlider({
               </div>
 
               <p className="mt-1 tabular-nums text-xs text-[var(--text-primary)] font-semibold">
-                <span className="font-mono text-[var(--danger-ink)] line-through decoration-[var(--danger-ink)]/60 mr-1.5">
-                  {z.baselineUg}
-                </span>
-                <span className="font-mono text-[var(--accent-primary)]">
-                  {z.currentUg}
-                </span>{" "}
-                <span className="text-[var(--accent-primary)] font-normal">µg</span>
-                {z.savedUg > 0 && (
-                  <span className="ml-1.5 text-[11px] font-normal text-[var(--text-secondary)]">
-                    (<span className="font-mono">-{z.savedUg}</span> saved)
+                {z.baselineUg === 0 ? (
+                  <span className="text-[var(--text-secondary)] font-normal">
+                    <span className="font-mono">0</span> µg
                   </span>
+                ) : (
+                  <>
+                    <span className="font-mono text-[var(--danger-ink)] line-through decoration-[var(--danger-ink)]/60 mr-1.5">
+                      {z.baselineUg}
+                    </span>
+                    <span className="font-mono text-[var(--accent-primary)]">
+                      {z.currentUg}
+                    </span>{" "}
+                    <span className="text-[var(--accent-primary)] font-normal">µg</span>
+                  </>
                 )}
               </p>
             </button>

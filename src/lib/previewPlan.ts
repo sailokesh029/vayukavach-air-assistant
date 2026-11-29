@@ -7,7 +7,7 @@ import {
 import type { CityTelemetry } from "./telemetry";
 import type { ImpactSummary } from "./impactModel";
 
-export const DEFAULT_PREVIEW_MODEL = "gemini-3.5-flash-lite";
+export const DEFAULT_PREVIEW_MODEL = "gemini-3.1-flash-lite";
 
 export interface GeminiAuditMetadata {
   model: string;

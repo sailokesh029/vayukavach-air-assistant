@@ -11,7 +11,7 @@ import {
   RefreshCw,
   ShieldCheck,
   SlidersHorizontal,
-  Sparkles,
+  Zap,
 } from "lucide-react";
 import {
   HOUSEHOLD_PRESETS,
@@ -186,7 +186,7 @@ export function PresetBar({
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-[var(--border-subtle)]/60">
           <div className="flex items-center gap-2 min-w-0 max-w-full">
             <span className="text-xs font-medium text-[var(--text-secondary)] shrink-0">
-              Location
+              Commute
             </span>
             <div
               ref={modeTrackRef}
@@ -245,7 +245,7 @@ export function PresetBar({
                   : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               }`}
             >
-              <Sparkles className="h-3 w-3" aria-hidden="true" />
+              <Zap className="h-3 w-3" aria-hidden="true" />
               Induction
             </button>
 
